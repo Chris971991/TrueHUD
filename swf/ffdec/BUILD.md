@@ -103,3 +103,71 @@ need Adobe Animate to publish, so the shipped SWF is built from the released one
    from an older DLL, a person, a mudcrab with stamina only, a magicka-only creature, one with neither, others full and not
    full, pools changing, a kill) and after 90 frames reports each bar's lines shown, lower-line source, lift and colour
    through `ExternalInterface.call("dovTrace", ...)`. Run in Ruffle beside `TrueHUD_Assets0-2.swf` and `gfxfontlib.swf`.
+7. **The bars in the look of Dovakarn's HUD** (`dovakarn/1.1.9-real-bars`, 24/11/2026; Chris on the stock boss bar over a
+   dragon: "the boss bar isnt our style"): `swf/ffdec-bars/scripts/__Packages/Widgets/` holds step 6's
+   `TrueHUD_InfoBarBase.as`, step 2's `TrueHUD_InfoBar.as` and FFDec's decompiled 1.1.9 `TrueHUD_BossBar.as` and
+   `TrueHUD_ShoutIndicator.as` with the sources' changes (`swf/Widgets/`):
+   - **Nothing of TrueHUD's art is drawn; everything it does still runs.** Each info and boss bar hides `Bars` (with every
+     frame, outline, gloss, shadow and mask in it), `TargetName`, `DamageCounter`, `Indicator` and `IndicatorMask`, and
+     draws `dovView` (depth 200) instead, which reads TrueHUD's own clips every frame: each `TrueHUD_Bar`'s `percent`, its
+     phantom (`Phantom._visible` and its mask's scale: our trail), its `Flash._alpha` (our glow), the widths
+     (`Bar._xscale`, tweened when a bar becomes the target), `Bars._y` (the lift by the lower lines), `Bars.Resources._y`
+     (how far the lower lines have slid out), `Bars.Special._y`, `TargetName.text` and `_alpha`, `DamageCounter.text` and
+     `_alpha`, `bLowerIsMagicka`, `bDisplayDamageCounter`. Every clip name, function and field the DLL calls or reads
+     (`loadConfig`, `updateData` with the 19th value, `updateSpecial`, `setColors`, `flashAV`, `flashSpecial`, `isHidden`,
+     `isReadyToRemove`, `cleanUp`, `uDisplayedResources`, `_alpha`, `setProgress`, `playFlash`) is unchanged, so
+     `_root.dovLines` and the bar read-back count exactly as before.
+   - **The look** is the HUD Menu's (`local-tools/dovui/hudmenu` `HudMeter`, DESIGN.md "The HUD Menu"): a square bar on
+     `well` (`#1B232D`) with a 1-unit `gold-border` (`#9C8757`) edge and a dark halo (black 60%), filled with our health
+     colour `#C8423C` lighter at the top, what was just lost in a lighter tint (60% to white), a glow in that tint on a
+     flash. The lower lines share one well, magicka (`#4F7FD8`) over stamina (`#4FA45F`) split by a `gold-border`
+     hairline, one pool alone in the lower line in its own colour (step 6's rule); they slide out from under the health
+     bar as TrueHUD's tween does (masked at the bar's foot). The special bar (another plugin's, e.g. a stun meter) is the
+     same line above the health bar in that plugin's colour, TrueHUD's default `#FFA600` drawn in our `amber` `#E9B25A`.
+     The pools always draw in our colours whatever the settings say (they are the look); no level or teammate colour on
+     the edge, no level, soul or dragon indicator.
+   - **The boss bar**: 12 units tall, its ends marked by the kit's turned square in a turned square (`DovGfx.endMark`,
+     gold and gold-bright), its name in Sovngarde Bold 26 `gold-ink` (`#F2DFAE`) with the HUD's heavy shadow, stepping
+     down to 20 and then cut with "..." to leave the damage counter its place, the damage counter in Sovngarde Bold 22
+     `ink` (`#F0EEE7`) at its alignment's end, all on a soft night (`#0A0E13`, an ellipse from 46% to nothing) so the name
+     reads over a bright sky. Sizes are Dovakarn HUD units drawn at `_root.dovLootScale` TrueHUD units each (the value
+     Recent Loot already uses: the player's UI Scale), so the boss bar keeps its look and its place next to our HUD at any
+     screen and scale; the width is `fBossBarWidth` taken as TrueHUD units at 0.72. Name, resource and damage alignments
+     follow the settings.
+   - **The floating bar** over heads: 10 units tall at a fixed 0.72 (the name plates are laid out in TrueHUD's stage
+     units, not the UI Scale), so the drawn bar is `fInfoBarWidth` (or the target's width) wide and reaches 3.6 TrueHUD
+     units above and below its point; the lower lines fit inside the lift step 2 gives them (one line: 3.33 gap + 5 =
+     8.33 units = 6 TrueHUD units, two: 12.33 units, about 9), so the stack's foot stays where the health bar's is.
+     Dovakarn's name plates (`nameplates.ts` `BAR_FRAME_HALF`, `BAR_HALF_HEIGHT`) are laid out on that 3.6.
+   - **The standalone shout indicator** (shown while a boss bar hides the compass): the widget is hidden and
+     `dovShoutView` stands beside it in the same container (depth 1048000), at the nearest boss bar's right end past its
+     turned square, following the widget's fade: a turned square on a soft night filling with `gold` from the bottom as
+     the voice comes back, its edge `gold-bright` for 0.75 s when it is ready and blinking ember (`#F0624F`) for 1.2 s on
+     a refused shout. It removes itself when the widget goes. The shout indicator inside TrueHUD's player widget is
+     untouched (that widget is off in Dovakarn).
+   - Left as TrueHUD draws them: the player widget (off: our HUD Menu draws the player's bars), floating combat text (off
+     in TrueHUD's settings), and widgets other plugins add through TrueHUD's API (their own movies).
+
+   Compile them into step 6's file (FFDec 26.2, `C:\tools\ffdec`), then embed the bold face the names use, as step 5 did
+   the light one:
+
+   ```
+   java -jar ffdec-cli.jar -importScript TrueHUD_Widgets.pools.swf TrueHUD_Widgets.bars-scripts.swf swf/ffdec-bars
+   node swf/ffdec-style/add-fonts.cjs TrueHUD_Widgets.bars-scripts.swf hudmenu.swf TrueHUD_Widgets.bars.swf "Dov Sovngarde"
+   ```
+
+   The donor is Dovakarn's HUD Menu movie (skyrp `client-deps/common/Data/Interface/hudmenu.swf`, sha256
+   `5f99e40c616070320059797056a271538ae8f82c93845b78038f4154c6c14e2b`): Sovngarde Bold (Copyright (c) 2016, mjorka,
+   mjorka.net, SIL Open Font License 1.1) as "Dov Sovngarde". The result used by Dovakarn has sha256
+   `d14e085bf4ba8878859d9fc621a7a5440977292a19f6e4ee24904a780b9868a2` (143,774 bytes); the same commands give the same
+   bytes again. Decompiling it and step 6's file shows only those four scripts changed.
+
+   `swf/ffdec-bars/harness/scripts/frame_1/DoAction.as` is an offline stage (compile it with `-importScript` into any
+   one-frame AS2 SWF of 1280 x 720): it places four boss bars (full and no lower lines, half with both, low with a long
+   name and stamina alone, a special bar with magicka alone), seven floating bars (target, hostile, other, magicka alone,
+   a trail, killed) and the standalone shout indicator as the DLL does, feeds them its calls each frame, drops health so
+   the trail shows (phantom held 30 s), flashes one bar and refuses one shout (FlashVar `scene=sheet`), or stands one
+   fight as in the game (`scene=scene`); FlashVar `scale` sets `_root.dovLootScale`. Before "ready" it reports through
+   `dovTrace` each floating bar's lines, lift, drawn top and foot, and each boss bar's name as fitted. Render it in Ruffle
+   at the screen's size with the movie in showAll (as the game stages TrueHUD's menu) beside `TrueHUD_Assets0-2.swf`,
+   served from the page's own folder (the imports resolve against it).

@@ -13,6 +13,7 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
 	{
 		super();
 
+		bDovBoss = true; // Dovakarn: drawn as the boss bar (TrueHUD_InfoBarBase.dovView)
 		bHealthBarHasShadow = true;
 		bHealthBarHasShapeMask = true;
 		bHealthBarHasFlash = true;
@@ -61,7 +62,8 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
 			break;
 		}
 
-		toggleIndicator(bDisplayIndicator);
+		// Dovakarn: no level or soul indicator (TrueHUD's dragon in a diamond); the bar's ends carry our turned squares
+		toggleIndicator(false);
 
 		TargetName.setTextFormat(format);
 		TargetName.setNewTextFormat(format);

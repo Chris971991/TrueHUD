@@ -210,3 +210,13 @@ Dovakarn's builds: served sha256 `0228de58396b25b6aea2a8f0b2b04cde70e027e35e6df5
 `3d73aa743dadc61433dde61856162a02f984c9aa8665e73d43405bde2f4d663f` (1,197,568 bytes) (CommonLibSSE-NG `cab9f743f`,
 `-DTRUEHUD_DOVAKARN_DEFAULTS=ON`). The served one holds `_root.dovLines` and none of the dev strings. `DovakarnBars.pex`
 and the widget are unchanged.
+
+## The bars in the look of Dovakarn's HUD (same branch, 24/11/2026)
+
+Widgets only (`swf/ffdec/BUILD.md` step 7): the boss bar, the floating bars over heads and the standalone shout indicator
+are drawn in Dovakarn's HUD look (a square bar on our well with a gold hairline edge and a dark halo, our health colour
+with a lighter trail, the name in Sovngarde with a soft night behind it, our turned squares in place of TrueHUD's dragon
+and soul indicators). TrueHUD's own clips still run every tween and value; the widget draws its own view from them each
+frame, so every call the DLL makes and every value it reads back (`uDisplayedResources`, `_alpha` for `_root.dovLines`)
+is unchanged. **The DLL is not rebuilt**: served `0228de58...` and dev `3d73aa74...` (`f470e59`) pair with this widget;
+`DovakarnBars.pex` is unchanged. The widget's sha256 is `d14e085bf4ba8878859d9fc621a7a5440977292a19f6e4ee24904a780b9868a2`.

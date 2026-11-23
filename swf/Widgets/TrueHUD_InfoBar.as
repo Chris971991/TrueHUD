@@ -159,14 +159,8 @@ class Widgets.TrueHUD_InfoBar extends Widgets.TrueHUD_InfoBarBase
 		var prevTargetType = targetType;
 
 		// Indicator
-		if (uDisplayIndicator > a_newTargetType)
-		{
-			toggleIndicator(true);
-		}
-		else 
-		{
-			toggleIndicator(false);
-		}
+		// Dovakarn: no level or soul indicator (TrueHUD's art); the bar is drawn by dovView
+		toggleIndicator(false);
 
 		super.updateTargetType(a_newTargetType);
 
