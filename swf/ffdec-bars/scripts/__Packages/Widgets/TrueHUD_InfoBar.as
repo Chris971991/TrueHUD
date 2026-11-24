@@ -199,15 +199,14 @@ class Widgets.TrueHUD_InfoBar extends Widgets.TrueHUD_InfoBarBase
       {
          this.nameFadeTimeline.reverse();
       }
+      // Dovakarn: TrueHUD's damage counter stays hidden (dovBuild); dovDamage draws it when bDisplayDamageCounter
       if(this.uDisplayDamageCounter > a_newTargetType)
       {
          this.bDisplayDamageCounter = true;
-         this.DamageCounter._visible = true;
       }
       else
       {
          this.bDisplayDamageCounter = false;
-         this.DamageCounter._visible = false;
       }
       if(a_newTargetType == 0)
       {

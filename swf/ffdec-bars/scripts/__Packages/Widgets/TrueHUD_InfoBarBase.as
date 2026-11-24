@@ -127,7 +127,10 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
    var dovLower;
    var dovName;
    var dovDamage;
-   var dovSig = "";
+   var dovDirty = true;
+   var dovNameDirty = true;
+   var dovDamageDirty = true;
+   var dovC;
    var dovW = 0;
    var dovRW = 0;
    var dovK = 0.72;
@@ -139,12 +142,14 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
    var dovNameY = 0;
    var dovNameSize = 0;
    var dovNameMax = 0;
-   var dovNameShown = "";
-   var dovDamageShown = "";
-   var dovDamageSize = 0;
    var dovHalfOuter = 0;
    static var DOV_FONT = "Dov Sovngarde";
    static var DOV_UNIT = 0.72;
+   static var DOV_FLOAT_H = 10;
+   static var DOV_BOSS_H = 12;
+   static var DOV_BOSS_OFFSET = 74;
+   static var DOV_BOSS_REACH = 74;
+   static var dovBosses = [];
    static var DOV_NIGHT = 0x0A0E13;
    static var DOV_WELL = 0x1B232D;
    static var DOV_GOLD_BORDER = 0x9C8757;
@@ -636,6 +641,7 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
       if(this.TargetName.text != a_targetName)
       {
          this.TargetName.text = a_targetName;
+         this.dovNameDirty = true;
          this.updateNameY();
       }
       this.soulType = a_soulType;
@@ -839,6 +845,7 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
    {
       this.damage += a_damage;
       this.DamageCounter.text = this.damage.toString();
+      this.dovDamageDirty = true;
       this.damageTimeline.restart();
       this.updateDamageY();
    }
@@ -880,6 +887,7 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
       this.Bars.Resources.MagickaBar.setColor(this.uMagickaColor,this.uMagickaPhantomColor,this.uMagickaBackgroundColor,this.uMagickaPenaltyColor,this.uMagickaFlashColor);
       this.setLowerColor();
       this.Bars.Special.SpecialBar.setColor(this.uSpecialColor,this.uSpecialPhantomColor,this.uSpecialBackgroundColor,this.uSpecialPenaltyColor,this.uSpecialFlashColor);
+      this.dovDirty = true;
    }
    function setWidth(a_width, a_resourceWidth)
    {
@@ -913,7 +921,11 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
       this.DamageCounter._visible = false;
       this.Indicator._visible = false;
       this.IndicatorMask._visible = false;
-      this.dovSig = "";
+      this.dovDirty = true;
+      if(this.bDovBoss)
+      {
+         this.dovListBoss(true);
+      }
       if(this.dovView != undefined)
       {
          this.dovTick();
@@ -942,11 +954,31 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
    }
    function dovDispose()
    {
+      this.dovListBoss(false);
       if(this.dovView != undefined)
       {
          delete this.dovView.onEnterFrame;
          this.dovView.removeMovieClip();
          this.dovView = undefined;
+      }
+   }
+   // The boss bars on screen, for the standalone shout indicator to stand beside (TrueHUD_ShoutIndicator.dovNearestBoss):
+   // at most uBossBarMaxCount entries, so it never walks the widgets' container
+   function dovListBoss(a_add)
+   {
+      var _loc3_ = Widgets.TrueHUD_InfoBarBase.dovBosses;
+      var _loc2_ = _loc3_.length - 1;
+      while(_loc2_ >= 0)
+      {
+         if(_loc3_[_loc2_] == this || _loc3_[_loc2_]._parent == undefined)
+         {
+            _loc3_.splice(_loc2_,1);
+         }
+         _loc2_ = _loc2_ - 1;
+      }
+      if(a_add)
+      {
+         _loc3_.push(this);
       }
    }
    function dovMeter(a_parent, a_name, a_depth)
@@ -979,10 +1011,14 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
    {
       if(this.bDovBoss)
       {
-         return {h:12,halo:2,glowOut:7,glowIn:4,gap:4,fill:4,name:26,nameMin:20,dmg:22,ends:true};
+         return {h:Widgets.TrueHUD_InfoBarBase.DOV_BOSS_H,halo:2,glowOut:7,glowIn:4,gap:4,fill:4,name:26,nameMin:20,dmg:22,ends:true};
       }
-      return {h:10,halo:1.5,glowOut:4,glowIn:2,gap:10 / 3,fill:3,name:20,nameMin:16,dmg:18,ends:false};
+      return {h:Widgets.TrueHUD_InfoBarBase.DOV_FLOAT_H,halo:1.5,glowOut:4,glowIn:2,gap:10 / 3,fill:3,name:20,nameMin:16,dmg:18,ends:false};
    }
+   // TrueHUD units a HUD unit takes. A floating bar: DOV_UNIT (the name plates are laid out on it). The boss bar: the
+   // player's UI Scale (_root.dovLootScale), held to DOV_BOSS_OFFSET / DOV_BOSS_REACH: TrueHUD stacks extra boss bars
+   // fMultipleBossBarsOffset stage units apart (Dovakarn serves DOV_BOSS_OFFSET), and a boss bar reaches DOV_BOSS_REACH
+   // HUD units from its name's top (lifted by a special bar) to the foot of its lower lines, so stacked bars never overlap
    function dovScale()
    {
       if(!this.bDovBoss)
@@ -992,9 +1028,9 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
       var _loc1_ = Number(_root.dovLootScale);
       if(isNaN(_loc1_) || _loc1_ < 0.2 || _loc1_ > 4)
       {
-         return Widgets.TrueHUD_InfoBarBase.DOV_UNIT;
+         _loc1_ = Widgets.TrueHUD_InfoBarBase.DOV_UNIT;
       }
-      return _loc1_;
+      return Math.min(_loc1_,Widgets.TrueHUD_InfoBarBase.DOV_BOSS_OFFSET / Widgets.TrueHUD_InfoBarBase.DOV_BOSS_REACH);
    }
    function dovSpecialColour()
    {
@@ -1004,63 +1040,127 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
       }
       return this.uSpecialColor;
    }
+   // Each frame, while the bar can be seen: TrueHUD's values onto our view. A bar TrueHUD hides (off screen, faded out)
+   // costs one test. The view is redrawn only when a width, the scale, the lower line's pool or the damage counter's
+   // showing changes, or dovDirty (init, setColors); every display property is written only when its value changes
+   // (dovC holds what was written); the name and the damage counter are read only after updateData or addDamage changed
+   // them (dovNameDirty, dovDamageDirty)
    function dovTick()
    {
+      if(!this.dovDirty && (!this._visible || this._alpha <= 0))
+      {
+         return undefined;
+      }
       var _loc6_ = this.Bars.HealthBar;
       var _loc4_ = this.Bars.Resources;
       var _loc7_ = this.Bars.Special;
       var _loc10_ = this.dovScale();
       var _loc8_ = _loc6_.Bar._xscale / Widgets.TrueHUD_InfoBarBase.DOV_UNIT;
       var _loc9_ = _loc4_.StaminaBar.Bar._xscale / Widgets.TrueHUD_InfoBarBase.DOV_UNIT;
-      var _loc12_ = _loc8_ + "|" + _loc9_ + "|" + _loc10_ + "|" + this.bLowerIsMagicka + "|" + this.uBarDirection + "|" + this.dovSpecialColour() + "|" + this.uNameAlignment + "|" + this.uResourceAlignment + "|" + this.uDamageCounterAlignment + "|" + this.bDisplayDamageCounter;
-      if(_loc12_ != this.dovSig)
+      var _loc21_ = this.dovC;
+      if(this.dovDirty || _loc8_ != this.dovW || _loc9_ != this.dovRW || _loc10_ != this.dovK || this.bLowerIsMagicka != _loc21_.lm || this.bDisplayDamageCounter != _loc21_.dd)
       {
-         this.dovSig = _loc12_;
+         this.dovDirty = false;
          this.dovW = _loc8_;
          this.dovRW = _loc9_;
          this.dovK = _loc10_;
          this.dovDraw();
-         this.dovNameShown = "";
-         this.dovDamageShown = "";
+         _loc21_ = this.dovC;
+         _loc21_.lm = this.bLowerIsMagicka;
+         _loc21_.dd = this.bDisplayDamageCounter;
       }
-      this.DamageCounter._visible = false;
-      this.dovView._y = !this.bDovBoss ? this.Bars._y : 0;
+      var _loc13_ = !this.bDovBoss ? this.Bars._y : 0;
+      if(_loc13_ != _loc21_.vy)
+      {
+         _loc21_.vy = _loc13_;
+         this.dovView._y = _loc13_;
+      }
       this.dovFeed(this.dovHealth,_loc6_);
       var _loc3_ = this.dovReveal(_loc4_._y);
-      this.dovPanel._y = this.dovPanelTop + _loc3_ - this.dovL2;
-      this.dovPanel._visible = _loc3_ > 0.05;
-      this.dovFeed(this.dovUpper,_loc4_.MagickaBar);
-      this.dovFeed(this.dovLower,_loc4_.StaminaBar);
+      var _loc14_ = this.dovPanelTop + _loc3_ - this.dovL2;
+      if(_loc14_ != _loc21_.py)
+      {
+         _loc21_.py = _loc14_;
+         this.dovPanel._y = _loc14_;
+      }
+      var _loc15_ = _loc3_ > 0.05;
+      if(_loc15_ != _loc21_.po)
+      {
+         _loc21_.po = _loc15_;
+         this.dovPanel._visible = _loc15_;
+      }
+      if(_loc15_)
+      {
+         this.dovFeed(this.dovUpper,_loc4_.MagickaBar);
+         this.dovFeed(this.dovLower,_loc4_.StaminaBar);
+      }
       var _loc2_ = 0;
       if(this.specialYShown != this.specialYHidden)
       {
          _loc2_ = (_loc7_._y - this.specialYHidden) / (this.specialYShown - this.specialYHidden);
       }
       _loc2_ = Math.max(0,Math.min(1,_loc2_));
-      this.dovSpecial._visible = _loc2_ > 0.01;
-      this.dovSpecial._alpha = _loc2_ * 100;
-      this.dovSpecial._y = this.dovSpecialY + (1 - _loc2_) * 3;
-      if(this.dovSpecial._visible)
+      if(_loc2_ != _loc21_.st)
+      {
+         _loc21_.st = _loc2_;
+         this.dovSpecial._visible = _loc2_ > 0.01;
+         this.dovSpecial._alpha = _loc2_ * 100;
+         this.dovSpecial._y = this.dovSpecialY + (1 - _loc2_) * 3;
+      }
+      if(_loc2_ > 0.01)
       {
          this.dovFeed(this.dovSpecial,_loc7_.SpecialBar);
       }
-      var _loc5_ = this.TargetName.text == undefined ? "" : String(this.TargetName.text);
-      if(_loc5_ != this.dovNameShown)
+      if(this.dovNameDirty)
       {
-         this.dovNameShown = _loc5_;
-         this.dovFitName(_loc5_);
+         this.dovNameDirty = false;
+         var _loc5_ = this.TargetName.text == undefined ? "" : String(this.TargetName.text);
+         if(_loc5_ != _loc21_.nm)
+         {
+            _loc21_.nm = _loc5_;
+            this.dovFitName(_loc5_);
+         }
       }
-      this.dovName._y = this.dovNameY - _loc2_ * (this.dovL1 + this.dovGap) - this.dovNameSize * 0.95 / 2 - 2;
-      this.dovName._alpha = this.TargetName._alpha;
-      this.dovName._visible = _loc5_.length > 0 && this.TargetName._alpha > 0.5;
-      var _loc11_ = this.DamageCounter.text == undefined ? "" : String(this.DamageCounter.text);
-      if(_loc11_ != this.dovDamageShown)
+      var _loc16_ = this.dovNameY - _loc2_ * (this.dovL1 + this.dovGap) - this.dovNameSize * 0.95 / 2 - 2;
+      if(_loc16_ != _loc21_.ny)
       {
-         this.dovDamageShown = _loc11_;
-         this.dovShowDamage(_loc11_);
+         _loc21_.ny = _loc16_;
+         this.dovName._y = _loc16_;
       }
-      this.dovDamage._alpha = this.DamageCounter._alpha;
-      this.dovDamage._visible = this.bDisplayDamageCounter && _loc11_.length > 0 && this.DamageCounter._alpha > 0.5;
+      var _loc17_ = this.TargetName._alpha;
+      if(_loc17_ != _loc21_.na)
+      {
+         _loc21_.na = _loc17_;
+         this.dovName._alpha = _loc17_;
+      }
+      var _loc18_ = _loc21_.nm.length > 0 && _loc17_ > 0.5;
+      if(_loc18_ != _loc21_.no)
+      {
+         _loc21_.no = _loc18_;
+         this.dovName._visible = _loc18_;
+      }
+      if(this.dovDamageDirty)
+      {
+         this.dovDamageDirty = false;
+         var _loc11_ = this.DamageCounter.text == undefined ? "" : String(this.DamageCounter.text);
+         if(_loc11_ != _loc21_.dm)
+         {
+            _loc21_.dm = _loc11_;
+            this.dovShowDamage(_loc11_);
+         }
+      }
+      var _loc19_ = this.DamageCounter._alpha;
+      if(_loc19_ != _loc21_.da)
+      {
+         _loc21_.da = _loc19_;
+         this.dovDamage._alpha = _loc19_;
+      }
+      var _loc20_ = _loc21_.dd && _loc21_.dm.length > 0 && _loc19_ > 0.5;
+      if(_loc20_ != _loc21_.dv)
+      {
+         _loc21_.dv = _loc20_;
+         this.dovDamage._visible = _loc20_;
+      }
    }
    // How far the lower lines have slid out from under the health bar (HUD units), from TrueHUD's own tween of
    // Bars.Resources._y: none, one line (L1), both (L2)
@@ -1091,7 +1191,11 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
          _loc3_ = 1;
       }
       _loc3_ = Math.max(0,Math.min(1,_loc3_));
-      a_m.fill._xscale = _loc3_ * 100;
+      if(_loc3_ != a_m.dovP)
+      {
+         a_m.dovP = _loc3_;
+         a_m.fill._xscale = _loc3_ * 100;
+      }
       var _loc4_ = _loc3_;
       if(a_src.bShowPhantomBar && a_src.Phantom._visible)
       {
@@ -1106,14 +1210,22 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
             _loc4_ = Math.min(1,_loc2_);
          }
       }
-      a_m.trail._xscale = _loc4_ * 100;
+      if(_loc4_ != a_m.dovT)
+      {
+         a_m.dovT = _loc4_;
+         a_m.trail._xscale = _loc4_ * 100;
+      }
       var _loc5_ = !a_src.bHasFlash ? 0 : Number(a_src.Flash._alpha);
       if(isNaN(_loc5_))
       {
          _loc5_ = 0;
       }
-      a_m.glow._alpha = _loc5_;
-      a_m.glow._visible = _loc5_ > 0.5;
+      if(_loc5_ != a_m.dovG)
+      {
+         a_m.dovG = _loc5_;
+         a_m.glow._alpha = _loc5_;
+         a_m.glow._visible = _loc5_ > 0.5;
+      }
    }
    function dovAlignX(a_w, a_rw)
    {
@@ -1130,8 +1242,16 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
       }
       return 0;
    }
+   // Forget every value dovTick last wrote (dovC), so the redrawn view takes them all again
+   function dovForget()
+   {
+      this.dovC = {};
+      this.dovNameDirty = true;
+      this.dovDamageDirty = true;
+   }
    function dovDraw()
    {
+      this.dovForget();
       var _loc2_ = this.dovGeom();
       var _loc8_ = this.dovW;
       var _loc5_ = this.dovRW;
@@ -1227,6 +1347,7 @@ class Widgets.TrueHUD_InfoBarBase extends MovieClip
    {
       a_m._x = a_x;
       a_m._y = a_y;
+      a_m.dovG = 0;
       a_m.glow.clear();
       a_m.track.clear();
       this.dovRect(a_m.glow,(- a_w) / 2 - a_g.glowOut,(- a_h) / 2 - a_g.glowOut,a_w + 2 * a_g.glowOut,a_h + 2 * a_g.glowOut,Widgets.TrueHUD_InfoBarBase.dovLighter(a_rgb,0.45),45);

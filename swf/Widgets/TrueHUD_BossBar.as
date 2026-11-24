@@ -37,7 +37,7 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
 	{
 		super.init();
 
-		DamageCounter._visible = bDisplayDamageCounter;
+		// Dovakarn: TrueHUD's damage counter stays hidden (dovBuild); dovDamage draws it when bDisplayDamageCounter
 
 		toggleResources(uBossResourcesMode);
 		toggleSpecial(uBossSpecialMode);

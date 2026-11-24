@@ -220,3 +220,14 @@ and soul indicators). TrueHUD's own clips still run every tween and value; the w
 frame, so every call the DLL makes and every value it reads back (`uDisplayedResources`, `_alpha` for `_root.dovLines`)
 is unchanged. **The DLL is not rebuilt**: served `0228de58...` and dev `3d73aa74...` (`f470e59`) pair with this widget;
 `DovakarnBars.pex` is unchanged. The widget's sha256 is `d14e085bf4ba8878859d9fc621a7a5440977292a19f6e4ee24904a780b9868a2`.
+
+### Review: stacked boss bars, the frame's cost (same day)
+
+Widgets only (`swf/ffdec/BUILD.md` step 7). Stacked boss bars never overlap: the boss bar's scale is held to
+`DOV_BOSS_OFFSET / DOV_BOSS_REACH` (74 / 74), and Dovakarn serves `[BossBars] fMultipleBossBarsOffset = 74` in its
+`MCM/Settings/TrueHUD.ini` (a setting the DLL already reads, so no DLL change). The view's tick returns at once for a bar
+TrueHUD hides, writes a display property only when it changes, reads the name and damage only when TrueHUD changed them,
+and compares its redraw inputs as numbers; the standalone shout view finds the boss bar in a list instead of walking the
+container. `swf/ffdec-bars/harness/check.cjs` renders the harness and checks the floating bars' tops and feet and the
+stacked boss bars' pixels. **The DLL is not rebuilt**: served `0228de58...` and dev `3d73aa74...` (`f470e59`) still pair
+with the widget. The widget's sha256 is `39404d79e66a2791ea44ce9406444e54b46939bcf26067d476071c2ce1c57d53`.

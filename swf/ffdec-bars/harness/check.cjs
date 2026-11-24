@@ -1,0 +1,223 @@
+// Checks the bars widget (swf/ffdec/BUILD.md step 7) by running it: renders the harness (scripts/frame_1/DoAction.as,
+// compiled into harness.swf) in Ruffle inside headless Chrome (no window), the way the game stages TrueHUD's menu (a
+// 1280 x 720 movie in showAll at the screen's size), and asserts what it reads back.
+//
+//   node check.cjs --dir <folder> --modules <node_modules> --offset <fMultipleBossBarsOffset> [--chrome <chrome.exe>]
+//                  [--out <folder for the renders>] [--bg <picture of the game>] [--perf | --perf-only]
+//
+// <folder> holds harness.swf, the TrueHUD_Widgets.swf to check, TrueHUD 1.1.9's TrueHUD_Assets0-2.swf and Skyrim's
+// gfxfontlib.swf; <node_modules> holds puppeteer-core and @ruffle-rs/ruffle. --offset is the fMultipleBossBarsOffset the
+// players' TrueHUD reads (stage units).
+//
+// 1. The floating bars (scene=sheet, 1280 x 720): each bar's lines, lift, drawn top and foot in stage units from its anchor
+//    are the ones the name plates are laid out on (the edge 3.6 units each side of the point, the lower lines inside the
+//    lift so the foot stays at the health bar's).
+// 2. Stacked boss bars (scene=stack) at 960x540, 1280x720, 1366x768, 1920x1080 and 3440x1440, at UI Scale 100% and 140%,
+//    with and without a special bar, every bar with both lower lines and its damage counter: the traced boxes of
+//    neighbouring bars do not overlap, and neither do their pixels (each bar rendered alone over flat grey without its soft
+//    night: the rows it inks).
+// 3. --perf: the script cost of a frame with 40 floating bars, 3 boss bars and the shout view (scene=perf), three runs;
+//    --perf-only: that alone (any widget build with dovTick, e.g. an older one to compare against).
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const http = require("http");
+const assert = require("assert");
+
+function args(argv) {
+  const a = { perf: false };
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i];
+    if (k === "--perf") a.perf = true;
+    else if (k === "--perf-only") { a.perf = true; a["perf-only"] = true; }
+    else if (k.startsWith("--")) a[k.slice(2)] = argv[++i];
+  }
+  return a;
+}
+const opt = args(process.argv.slice(2));
+if (!opt.dir || !opt.modules || !opt.offset) {
+  console.error("usage: node check.cjs --dir <folder> --modules <node_modules> --offset <n> [--chrome exe] [--out folder] [--bg jpg] [--perf]");
+  process.exit(2);
+}
+const OFFSET = Number(opt.offset);
+const puppeteer = require(path.join(opt.modules, "puppeteer-core"));
+const RUFFLE = path.join(opt.modules, "@ruffle-rs", "ruffle");
+const CHROME = opt.chrome || ["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "/usr/bin/google-chrome"].find((p) => fs.existsSync(p));
+const OUT = opt.out ? path.resolve(opt.out) : null;
+if (OUT) fs.mkdirSync(OUT, { recursive: true });
+
+// The player's UI Scale in TrueHUD units, as Dovakarn's client writes _root.dovLootScale (skyrp lootScaleService.ts: the
+// HUD movie's unit, DovLogic.uiStageScale, over TrueHUD's showAll unit)
+function lootScale(w, h, ui) {
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const pct = Math.round(clamp(ui * 100, 70, 140));
+  const root = Math.max(15, h * 0.015);
+  const top = (Math.min(h / 48, w / 85.3) / root) * 100;
+  const bottom = (15 / root) * 100;
+  const max = Math.max(100, Math.min(140, Math.floor(top / 5 + 1e-9) * 5));
+  const min = Math.min(100, Math.max(70, Math.ceil(bottom / 5 - 1e-9) * 5));
+  const usable = clamp(pct, min, max) / 100;
+  const unit = (Math.max(15, 0.015 * h) / 15) * usable;
+  return Math.round((unit / Math.min(w / 1280, h / 720)) * 10000) / 10000;
+}
+
+const MIME = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".swf": "application/x-shockwave-flash", ".jpg": "image/jpeg", ".png": "image/png" };
+function page(W, H, vars, bg) {
+  const back = bg ? `#05080b url(/bg/${encodeURIComponent(path.basename(bg))}) center/cover` : "#808080";
+  return `<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:${back}}
+#p{position:absolute;left:0;top:0;width:${W}px;height:${H}px}</style>
+<script>window.__calls=[];window.RufflePlayer=window.RufflePlayer||{};
+window.RufflePlayer.config={autoplay:"on",unmuteOverlay:"hidden",splashScreen:false,letterbox:"off",wmode:"transparent",contextMenu:"off",
+warnOnUnsupportedContent:false,logLevel:"warn",allowScriptAccess:true,quality:"high",backgroundColor:null,publicPath:"/ruffle/",scale:"showAll",forceScale:true};
+window.dovTrace=function(){window.__calls.push([].slice.call(arguments));return null;};</script>
+<script src="/ruffle/ruffle.js"></script></head><body><div id="p"></div><script>
+var player=window.RufflePlayer.newest().createPlayer();player.style.width="${W}px";player.style.height="${H}px";
+document.getElementById("p").appendChild(player);
+player.ruffle().load({url:"/swf/harness.swf",parameters:${JSON.stringify(vars)},allowScriptAccess:true,wmode:"transparent",backgroundColor:null,scale:"showAll",letterbox:"off"}).then(function(){window.__loaded=true;},function(e){window.__loadError=String(e);});
+</script></body></html>`;
+}
+
+let current = "";
+const server = http.createServer((req, res) => {
+  const url = decodeURIComponent(req.url.split("?")[0]);
+  if (url === "/h.html") { res.writeHead(200, { "content-type": "text/html" }); return res.end(current); }
+  const roots = [["/ruffle/", RUFFLE], ["/swf/", path.resolve(opt.dir)], ["/bg/", opt.bg ? path.dirname(path.resolve(opt.bg)) : path.resolve(opt.dir)], ["/", path.resolve(opt.dir)]];
+  for (const [p, d] of roots) if (url.startsWith(p)) {
+    const f = path.join(d, url.slice(p.length));
+    if (fs.existsSync(f) && fs.statSync(f).isFile()) { res.writeHead(200, { "content-type": MIME[path.extname(f)] || "application/octet-stream" }); return res.end(fs.readFileSync(f)); }
+  }
+  res.writeHead(404); res.end();
+});
+
+async function run(browser, W, H, vars, o) {
+  current = page(W, H, vars, o && o.bg);
+  const tab = await browser.newPage();
+  try {
+    await tab.setViewport({ width: W, height: H, deviceScaleFactor: 1 });
+    await tab.goto(`http://127.0.0.1:${server.address().port}/h.html`);
+    await tab.waitForFunction("window.__loaded || window.__loadError", { timeout: 30000 });
+    const err = await tab.evaluate("window.__loadError");
+    if (err) throw new Error("Ruffle could not load the harness: " + err);
+    await tab.waitForFunction("window.__calls.some(function(c){return c[0]=='ready'})", { timeout: 60000 });
+    await new Promise((r) => setTimeout(r, 150));
+    const lines = (await tab.evaluate("window.__calls")).map((c) => String(c[0])).filter((l) => l !== "ready");
+    let rows = null;
+    if (o && o.rows) rows = await inkRows(browser, await tab.screenshot({ encoding: "base64", clip: { x: 0, y: 0, width: W, height: H } }), W, H, o.rows);
+    if (o && o.shot) await tab.screenshot({ path: o.shot, clip: { x: 0, y: 0, width: W, height: H } });
+    return { lines, rows };
+  } finally {
+    await tab.close();
+  }
+}
+
+// The rows of a render (over flat #808080) where anything is drawn between columns x0 and x1: [first, last] or null
+async function inkRows(browser, b64, W, H, [x0, x1]) {
+  const tab = await browser.newPage();
+  try {
+    await tab.setContent("<canvas id=c></canvas>");
+    return await tab.evaluate(async (data, W, H, x0, x1) => {
+      const img = new Image();
+      await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = "data:image/png;base64," + data; });
+      const c = document.getElementById("c");
+      c.width = W; c.height = H;
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0);
+      const px = g.getImageData(0, 0, W, H).data;
+      let first = -1, last = -1;
+      for (let y = 0; y < H; y++) {
+        for (let x = Math.max(0, x0); x < Math.min(W, x1); x++) {
+          const i = (y * W + x) * 4;
+          if (Math.abs(px[i] - 128) > 6 || Math.abs(px[i + 1] - 128) > 6 || Math.abs(px[i + 2] - 128) > 6) {
+            if (first < 0) first = y;
+            last = y;
+            break;
+          }
+        }
+      }
+      return first < 0 ? null : [first, last];
+    }, b64, W, H, x0, x1);
+  } finally {
+    await tab.close();
+  }
+}
+
+const field = (line, k) => { const m = new RegExp(`\\|${k}=([^|]*)`).exec(line); return m ? m[1] : undefined; };
+
+const SCREENS = [[960, 540], [1280, 720], [1366, 768], [1920, 1080], [3440, 1440]];
+
+(async () => {
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-first-run", "--disable-extensions", "--mute-audio"] });
+  let failures = 0;
+  const check = (fn, label) => { try { fn(); console.log("  ok   " + label); } catch (e) { failures++; console.log("  FAIL " + label + ": " + e.message); } };
+  try {
+    // 1. The floating bars
+    if (opt["perf-only"] === undefined) {
+    console.log("floating bars (scene=sheet, 1280x720)");
+    const sheet = await run(browser, 1280, 720, { scene: "sheet", scale: "1" }, OUT ? { bg: opt.bg, shot: path.join(OUT, "sheet-1280x720.png") } : null);
+    const floats = Object.fromEntries(sheet.lines.filter((l) => l.startsWith("float|")).map((l) => [l.split("|")[1], l]));
+    // name: [lines, lift] (TrueHUD_InfoBar resourcesYOffsetOne 6, Two 9), edge 3.6 = 10 HUD units / 2 x 0.72
+    const want = { "target both": [2, -9], "hostile stamina": [1, -6], "other full": [0, 0], "seeker magicka": [1, -6], "low with trail": [0, 0], "target full": [2, -9], "killed": [0, 0] };
+    for (const [name, [lines, lift]] of Object.entries(want)) {
+      const l = floats[name];
+      check(() => {
+        assert.ok(l, "traced");
+        assert.equal(Number(field(l, "lines")), lines, "lines");
+        assert.equal(Number(field(l, "lift")), lift, "lift");
+        assert.equal(Number(field(l, "top")), lift - 3.6, "top: the edge 3.6 over the lifted point");
+        const foot = Number(field(l, "bottom"));
+        assert.ok(foot <= 3.6 + 1e-9 && foot >= 3.4, `foot ${foot}: at the health bar's own (3.6), never below it`);
+      }, `${name}: lines ${lines}, lift ${lift}, top ${lift - 3.6}, foot ${field(l || "", "bottom")}`);
+    }
+    // 2. Stacked boss bars
+    for (const special of ["0", "1"]) {
+      for (const [W, H] of SCREENS) {
+        for (const ui of [1, 1.4]) {
+          const scale = lootScale(W, H, ui);
+          const tag = `${W}x${H} UI ${Math.round(ui * 100)}% (dovLootScale ${scale})${special === "1" ? " with a special bar" : ""}`;
+          console.log(`stacked boss bars, offset ${OFFSET}: ${tag}`);
+          const vars = { scene: "stack", scale: String(scale), offset: String(OFFSET), special };
+          const shot = OUT ? path.join(OUT, `stack-${W}x${H}-ui${Math.round(ui * 100)}${special === "1" ? "-special" : ""}.png`) : null;
+          const all = await run(browser, W, H, vars, shot ? { bg: opt.bg, shot } : null);
+          const boss = all.lines.filter((l) => l.startsWith("boss|")).map((l) => ({ i: Number(l.split("|")[1]), k: Number(field(l, "k")), top: Number(field(l, "top")), bottom: Number(field(l, "bottom")), lines: Number(field(l, "lines")), special: field(l, "special") }));
+          check(() => {
+            assert.equal(boss.length, 3);
+            for (const b of boss) {
+              assert.equal(b.lines, 2, `bar ${b.i} shows both lower lines`);
+              assert.equal(b.special, special === "1" ? "true" : "false", `bar ${b.i} special`);
+            }
+            for (let i = 0; i + 1 < boss.length; i++) assert.ok(boss[i].bottom < boss[i + 1].top, `bar ${i} foot ${boss[i].bottom} is above bar ${i + 1} top ${boss[i + 1].top}`);
+          }, `traced boxes apart: ${boss.map((b) => `[${b.top}, ${b.bottom}] k ${b.k}`).join(" ")}`);
+          // Each bar alone, no soft night, over flat grey: the rows it inks (the bar is centred; its width with the end marks
+          // and the damage counter is well inside 1280 - 2 x 100 stage units)
+          const s = Math.min(W / 1280, H / 720), ox = (W - 1280 * s) / 2;
+          const cols = [Math.floor(ox + 100 * s), Math.ceil(ox + 1180 * s)];
+          const bands = [];
+          for (let i = 0; i < 3; i++) {
+            const one = await run(browser, W, H, Object.assign({}, vars, { only: String(i), ground: "0" }), { rows: cols });
+            bands.push(one.rows);
+          }
+          check(() => {
+            for (let i = 0; i < 3; i++) assert.ok(bands[i], `bar ${i} is drawn`);
+            for (let i = 0; i + 1 < 3; i++) assert.ok(bands[i][1] < bands[i + 1][0], `bar ${i} inks rows ${bands[i]}, bar ${i + 1} rows ${bands[i + 1]}`);
+          }, `pixels apart: rows ${bands.map((b) => (b ? b.join("-") : "none")).join(", ")} (gaps ${bands.slice(1).map((b, i) => (b && bands[i] ? b[0] - bands[i][1] - 1 : "?")).join(", ")} px)`);
+        }
+      }
+    }
+    }
+    // 3. Frame cost
+    if (opt.perf) {
+      console.log("frame cost (scene=perf, 1920x1080)");
+      for (let n = 0; n < 3; n++) {
+        const p = await run(browser, 1920, 1080, { scene: "perf", scale: "0.72", offset: String(OFFSET) });
+        for (const l of p.lines.filter((x) => x.startsWith("perf|"))) console.log("  " + l);
+      }
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+  console.log(failures ? `${failures} check(s) failed` : "all checks passed");
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

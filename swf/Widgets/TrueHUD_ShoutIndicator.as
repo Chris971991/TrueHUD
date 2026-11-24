@@ -28,6 +28,12 @@ class Widgets.TrueHUD_ShoutIndicator extends MovieClip
    var dovEdgeKey = "";
    var dovReadyAt = 0;
    var dovRefusedAt = 0;
+   var dovOn;
+   var dovK;
+   var dovX;
+   var dovY;
+   var dovA;
+   var dovFillT;
    static var DOV_S = 24;
 
 	public function TrueHUD_ShoutIndicator() 
@@ -272,49 +278,100 @@ class Widgets.TrueHUD_ShoutIndicator extends MovieClip
       a_mc.lineTo(0,- _loc1_);
       a_mc.endFill();
    }
+   // The boss bar to stand beside: the nearest one in TrueHUD_InfoBarBase.dovBosses (the boss bars on screen, at most
+   // uBossBarMaxCount), never a walk over the widgets' container
+   function dovNearestBoss()
+   {
+      var _loc5_ = _global.Widgets.TrueHUD_InfoBarBase.dovBosses;
+      var _loc4_ = undefined;
+      var _loc6_ = 0;
+      var _loc3_ = 0;
+      while(_loc3_ < _loc5_.length)
+      {
+         var _loc2_ = _loc5_[_loc3_];
+         if(_loc2_._parent != undefined && _loc2_.dovHalfOuter > 0)
+         {
+            var _loc7_ = Math.abs(_loc2_._y - this._y);
+            if(_loc4_ == undefined || _loc7_ < _loc6_)
+            {
+               _loc4_ = _loc2_;
+               _loc6_ = _loc7_;
+            }
+         }
+         _loc3_ = _loc3_ + 1;
+      }
+      return _loc4_;
+   }
    function dovTick()
    {
       var _loc3_ = this.dovView;
-      var _loc8_ = Number(_root.dovLootScale);
-      if(isNaN(_loc8_) || _loc8_ < 0.2 || _loc8_ > 4)
+      var _loc13_ = this._alpha;
+      if(_loc13_ <= 0.5)
       {
-         _loc8_ = 0.72;
-      }
-      _loc3_._xscale = _loc8_ * 100;
-      _loc3_._yscale = _loc8_ * 100;
-      var _loc4_ = undefined;
-      var _loc9_ = 0;
-      for(var _loc10_ in this._parent)
-      {
-         var _loc2_ = this._parent[_loc10_];
-         if(typeof _loc2_ == "movieclip" && _loc2_.bDovBoss && _loc2_.dovHalfOuter > 0)
+         if(this.dovOn != false)
          {
-            var _loc5_ = Math.abs(_loc2_._y - this._y);
-            if(_loc4_ == undefined || _loc5_ < _loc9_)
-            {
-               _loc4_ = _loc2_;
-               _loc9_ = _loc5_;
-            }
+            this.dovOn = false;
+            _loc3_._visible = false;
          }
+         return undefined;
       }
+      var _loc4_ = this.dovNearestBoss();
+      var _loc8_;
+      var _loc14_;
+      var _loc15_;
       if(_loc4_ != undefined)
       {
-         _loc3_._x = _loc4_._x + _loc4_.dovHalfOuter + (Widgets.TrueHUD_ShoutIndicator.DOV_S / 2 + 12) * _loc8_;
-         _loc3_._y = _loc4_._y;
+         _loc8_ = _loc4_.dovK;
+         _loc14_ = _loc4_._x + _loc4_.dovHalfOuter + (Widgets.TrueHUD_ShoutIndicator.DOV_S / 2 + 12) * _loc8_;
+         _loc15_ = _loc4_._y;
       }
       else
       {
-         _loc3_._x = this._x;
-         _loc3_._y = this._y;
+         _loc8_ = Number(_root.dovLootScale);
+         if(isNaN(_loc8_) || _loc8_ < 0.2 || _loc8_ > 4)
+         {
+            _loc8_ = 0.72;
+         }
+         _loc14_ = this._x;
+         _loc15_ = this._y;
       }
-      _loc3_._alpha = this._alpha;
-      _loc3_._visible = this._alpha > 0.5;
+      if(_loc8_ != this.dovK)
+      {
+         this.dovK = _loc8_;
+         _loc3_._xscale = _loc8_ * 100;
+         _loc3_._yscale = _loc8_ * 100;
+      }
+      if(_loc14_ != this.dovX)
+      {
+         this.dovX = _loc14_;
+         _loc3_._x = _loc14_;
+      }
+      if(_loc15_ != this.dovY)
+      {
+         this.dovY = _loc15_;
+         _loc3_._y = _loc15_;
+      }
+      if(_loc13_ != this.dovA)
+      {
+         this.dovA = _loc13_;
+         _loc3_._alpha = _loc13_;
+      }
+      if(this.dovOn != true)
+      {
+         this.dovOn = true;
+         _loc3_._visible = true;
+      }
       var _loc6_ = Number(this.progressTimeline.progress());
       if(isNaN(_loc6_))
       {
          _loc6_ = 1;
       }
-      this.dovFillMask._yscale = Math.max(0,Math.min(1,_loc6_)) * 100;
+      _loc6_ = Math.max(0,Math.min(1,_loc6_));
+      if(_loc6_ != this.dovFillT)
+      {
+         this.dovFillT = _loc6_;
+         this.dovFillMask._yscale = _loc6_ * 100;
+      }
       var _loc7_ = getTimer();
       var _loc11_ = "rest";
       var _loc12_ = 100;

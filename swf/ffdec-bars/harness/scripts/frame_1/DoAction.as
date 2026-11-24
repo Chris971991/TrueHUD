@@ -1,14 +1,34 @@
 // Offline stage for TrueHUD's boss bar, floating info bars and standalone shout indicator in Dovakarn's look
 // (swf/ffdec/BUILD.md step 7). Loads a TrueHUD_Widgets.swf beside it (FlashVar "widgets"), places the widgets as
-// TrueHUD.dll does (the boss bar at its anchor, the shout indicator at the boss bar's end at 50%), feeds them the DLL's
-// calls each frame (loadConfig, updateData with the 19th value, updateSpecial, setProgress, playFlash), drops health part
-// way through so the trail shows (the phantom held 30 s here), and says "ready" through ExternalInterface "dovTrace".
-// FlashVars: scene = "sheet" (every state) or "scene" (one fight as it stands in the game); scale = _root.dovLootScale.
+// TrueHUD.dll does (BossInfoBar.cpp: the boss bars at fBossBarAnchorX/Y, 0.5 and 0.08 of the stage, each further one
+// fMultipleBossBarsOffset lower; ShoutIndicator.cpp: the shout indicator at the first one's end at 50%), feeds them the
+// DLL's calls each frame (loadConfig, updateData with the 19th value, updateSpecial, setProgress, playFlash), drops health
+// part way through so the trail shows (the phantom held 30 s here), and says "ready" through ExternalInterface "dovTrace".
+// FlashVars:
+//   scene  = "sheet" (every state), "scene" (one fight as it stands in the game), "stack" (three boss bars stacked at
+//            the game's offset, every one with both lower lines and its damage counter) or "perf" (frame cost, below)
+//   scale  = _root.dovLootScale (the player's UI Scale in TrueHUD units)
+//   offset = fMultipleBossBarsOffset (stage units, TrueHUD's default 50; Dovakarn serves its own, MCM/Settings/TrueHUD.ini)
+//   special = "1": the stacked boss bars also show a special bar (it lifts the name a line)
+//   only   = stack: draw only the boss bar at this index (the others are fed but hidden), for a pixel read-back
+//   ground = "0": no soft night behind boss names (a pixel read-back measures the bar, not its shadow)
+//   bars   = perf: how many floating bars (default 40)
+//   reps   = perf: how many frames to time (default 20; Ruffle stops a script after about 15 s, which the widget before
+//            its review, c35609a, passed at 100)
+// Read-backs (before "ready"), one dovTrace line each:
+//   "float|<name>|lines=..|lift=..|top=..|bottom=..|alpha=.."    a floating bar, in stage units from its anchor
+//   "boss|<i>|<name>|lines=..|special=..|k=..|top=..|bottom=..|name=..|size=..|halfOuter=.."   a boss bar, top and bottom in
+//                                                                  stage units on the stage (every drawn part's box)
+//   "perf|..."                                                     ms of script per frame (perf scene)
 var file = _root.widgets != undefined ? String(_root.widgets) : "TrueHUD_Widgets.swf";
 if (_root.scale != undefined) {
   _root.dovLootScale = Number(_root.scale);
 }
 var scene = _root.scene != undefined ? String(_root.scene) : "sheet";
+var offset = _root.offset != undefined ? Number(_root.offset) : 50;
+var only = _root.only != undefined ? Number(_root.only) : -1;
+var ground = _root.ground != "0";
+var perfBars = _root.bars != undefined ? Number(_root.bars) : 40;
 var holder = this.createEmptyMovieClip("holder", 1);
 var loader = new MovieClipLoader();
 var listener = new Object();
@@ -16,15 +36,37 @@ var COLOURS = [0xDF2020, 0xCBCBCB, 0x4D0F0F, 0x5F0000, 0xDF2020,
   0x284BD7, 0xCBCBCB, 0x0E1A4D, 0x5F0000, 0x284BD7,
   0x007E00, 0xCBCBCB, 0x004D00, 0x5F0000, 0x007E00,
   0xFFA600, 0xCBCBCB, 0x805300, 0x5F0000, 0xFFA600];
+var ANCHOR_X = 1280 * 0.5;
+var ANCHOR_Y = 720 * 0.08;
 // boss: name, x, y, health from, health to, magicka %, stamina %, pools, special % (-1 none)
 // info: name, x, y, targetType, health from, health to, magicka %, stamina %, pools
 var bosses;
 var infos;
 var shout;
 if (scene == "scene") {
-  bosses = [["Mirmulnir", 640, 57.6, 1, 0.46, 0.55, 0.62, 3, -1]];
+  bosses = [["Mirmulnir", ANCHOR_X, ANCHOR_Y, 1, 0.46, 0.55, 0.62, 3, -1]];
   infos = [["a", 520, 330, 0, 1, 0.64, 0.8, 0.45, 3], ["b", 700, 300, 1, 1, 0.3, 1, 0.7, 2], ["c", 830, 365, 3, 1, 1, 1, 1, 3]];
-  shout = [640 + 200 + 50, 57.6, 0.55];
+  shout = [ANCHOR_X + 200 + 50, ANCHOR_Y, 0.55];
+} else if (scene == "stack") {
+  var sp = _root.special == "1" ? 0.4 : -1;
+  bosses = [
+    ["Mirmulnir", ANCHOR_X, ANCHOR_Y, 1, 0.5, 0.4, 0.7, 3, sp],
+    ["Konahrik, the Dragon Priest of the Forgotten Vale under Bleak Falls", ANCHOR_X, ANCHOR_Y + offset, 0.8, 0.3, 0.6, 0.5, 3, sp],
+    ["Frost Troll", ANCHOR_X, ANCHOR_Y + 2 * offset, 1, 0.75, 0.5, 0.3, 3, sp]
+  ];
+  infos = [];
+  shout = [ANCHOR_X + 200 + 50, ANCHOR_Y, 0.45];
+} else if (scene == "perf") {
+  bosses = [["Mirmulnir", ANCHOR_X, ANCHOR_Y, 1, 0.5, 0.4, 0.7, 3, -1],
+    ["Alduin", ANCHOR_X, ANCHOR_Y + offset, 1, 0.5, 0.4, 0.7, 3, -1],
+    ["Frost Troll", ANCHOR_X, ANCHOR_Y + 2 * offset, 1, 0.5, 0.4, 0.7, 3, -1]];
+  infos = [];
+  for (var q = 0; q < perfBars; q++) {
+    // Three in four on screen (a fight's bars: the target, hostiles, others); one in four hidden as TrueHUD hides one
+    // off screen or faded out (its _visible false or _alpha 0)
+    infos.push(["bar " + q, 80 + (q % 10) * 120, 300 + Math.floor(q / 10) * 90, q == 0 ? 0 : 1, 1, 0.4 + (q % 5) * 0.1, 0.8, 0.6, 3]);
+  }
+  shout = [ANCHOR_X + 200 + 50, ANCHOR_Y, 0.45];
 } else {
   bosses = [
     ["Mirmulnir", 640, 64, 1, 1, 1, 1, 3, -1],
@@ -61,10 +103,102 @@ function feedBoss(w, c, after) {
     w.updateSpecial(100, 100 * c[8], c[8]);
   }
 }
-function feedInfo(w, c, after) {
+function feedInfo(w, c, after, i) {
   var h = after ? c[5] : c[4];
   var state = (after && c[0] == "killed") ? 4 : 0;
-  w.updateData(c[3], 0, 0, state, c[0], 10, 0xCBCBCB, 0xCBCBCB, 2, 100, 100 * h, h, 100, 100 * c[6], c[6], 100, 100 * c[7], c[7], c[8]);
+  var shown = 0;
+  if (scene == "perf" && after && i % 4 == 3) {
+    shown = 1;
+  }
+  w.updateData(c[3], shown, 0, state, c[0], 10, 0xCBCBCB, 0xCBCBCB, 2, 100, 100 * h, h, 100, 100 * c[6], c[6], 100, 100 * c[7], c[7], c[8]);
+}
+function r2(v) {
+  return Math.round(v * 100) / 100;
+}
+// A boss bar's drawn extent on the stage: the top of the highest drawn part's box (name, special line, health bar with its
+// halo, end marks) and the foot of the lowest (lower lines with their halo, damage counter). Text boxes are the fields'
+// own, so the extent is a little more than the ink
+function bossExtent(b) {
+  var k = b.dovK;
+  var g = b.dovGeom();
+  var top = -(g.h / 2 + g.halo);
+  var bottom = g.h / 2 + g.halo;
+  top = Math.min(top, -5.5);
+  if (b.dovSpecial._visible) {
+    top = Math.min(top, b.dovSpecial._y - b.dovL1 / 2 - g.halo);
+  }
+  if (b.dovName._visible) {
+    top = Math.min(top, b.dovName._y + 2);
+    bottom = Math.max(bottom, b.dovName._y + b.dovName._height);
+  }
+  if (b.dovPanel._visible) {
+    bottom = Math.max(bottom, b.dovPanel._y + b.dovL2 + g.halo);
+  }
+  if (b.dovDamage._visible) {
+    top = Math.min(top, b.dovDamage._y + 2);
+    bottom = Math.max(bottom, b.dovDamage._y + b.dovDamage._height);
+  }
+  return [b._y + top * k, b._y + bottom * k];
+}
+function readBack() {
+  for (var m = 0; m < infoClips.length && scene != "perf"; m++) {
+    var w = infoClips[m];
+    var bottom = w.dovView._y + (w.dovHealth._y + 5) * w.dovK;
+    if (w.dovPanel._visible) {
+      bottom = w.dovView._y + (w.dovPanel._y + w.dovL2) * w.dovK;
+    }
+    flash.external.ExternalInterface.call("dovTrace", "float|" + infos[m][0] + "|lines=" + w.uDisplayedResources + "|lift=" + r2(w.Bars._y) +
+      "|top=" + r2(w.dovView._y - 5 * w.dovK) + "|bottom=" + r2(bottom) + "|alpha=" + Math.round(w._alpha));
+  }
+  for (var n = 0; n < bossClips.length; n++) {
+    var bb = bossClips[n];
+    var e = bossExtent(bb);
+    flash.external.ExternalInterface.call("dovTrace", "boss|" + n + "|" + bosses[n][0].substr(0, 12) + "|lines=" + bb.uDisplayedResources + "|special=" + bb.bDisplayedSpecial +
+      "|k=" + r2(bb.dovK) + "|top=" + r2(e[0]) + "|bottom=" + r2(e[1]) + "|name=" + bb.dovName.text + "|size=" + bb.dovNameSize + "|halfOuter=" + r2(bb.dovHalfOuter));
+  }
+  if (shoutClip.dovView != undefined) {
+    flash.external.ExternalInterface.call("dovTrace", "shout|x=" + r2(shoutClip.dovView._x) + "|y=" + r2(shoutClip.dovView._y) + "|k=" + r2(shoutClip.dovView._xscale / 100) + "|visible=" + shoutClip.dovView._visible);
+  }
+}
+// What a frame of TrueHUD's costs in script: the DLL's updateData on every bar (InfoBarBase.cpp, each frame) and our view's
+// tick on every bar, R times over, and the standalone shout view's tick
+function perf() {
+  var R = _root.reps != undefined ? Number(_root.reps) : 20;
+  var t0 = getTimer();
+  for (var r = 0; r < R; r++) {
+    for (var i = 0; i < infoClips.length; i++) {
+      infoClips[i].dovTick();
+    }
+    for (var j = 0; j < bossClips.length; j++) {
+      bossClips[j].dovTick();
+    }
+  }
+  var tTick = (getTimer() - t0) / R;
+  t0 = getTimer();
+  for (r = 0; r < R; r++) {
+    for (i = 0; i < infoClips.length; i++) {
+      feedInfo(infoClips[i], infos[i], true, i);
+      infoClips[i].dovTick();
+    }
+    for (j = 0; j < bossClips.length; j++) {
+      feedBoss(bossClips[j], bosses[j], true);
+      bossClips[j].dovTick();
+    }
+  }
+  var tFrame = (getTimer() - t0) / R;
+  t0 = getTimer();
+  for (r = 0; r < R * 5; r++) {
+    shoutClip.dovTick();
+  }
+  var tShout = (getTimer() - t0) / (R * 5);
+  var hidden = 0;
+  for (i = 0; i < infoClips.length; i++) {
+    if (!infoClips[i]._visible || infoClips[i]._alpha <= 0) {
+      hidden++;
+    }
+  }
+  flash.external.ExternalInterface.call("dovTrace", "perf|bars=" + infoClips.length + "|hidden=" + hidden + "|bosses=" + bossClips.length +
+    "|tickMs=" + Math.round(tTick * 1000) / 1000 + "|frameMs=" + Math.round(tFrame * 1000) / 1000 + "|shoutMs=" + Math.round(tShout * 10000) / 10000);
 }
 listener.onLoadInit = function(t) {
   var i;
@@ -76,7 +210,7 @@ listener.onLoadInit = function(t) {
     bossClips.push(b);
   }
   for (i = 0; i < infos.length; i++) {
-    var f = holder.attachMovie("TrueHUD_InfoBar", "info" + i, 30 + i);
+    var f = holder.attachMovie("TrueHUD_InfoBar", "info" + i, 100 + i);
     f._x = infos[i][1];
     f._y = infos[i][2];
     infoConfig(f);
@@ -98,32 +232,29 @@ listener.onLoadInit = function(t) {
     var after = frames > 12;
     for (var j = 0; j < bossClips.length; j++) {
       feedBoss(bossClips[j], bosses[j], after);
+      if (only >= 0 && j != only) {
+        bossClips[j]._visible = false;
+      }
+      if (!ground && bossClips[j].dovGround != undefined) {
+        bossClips[j].dovGround._visible = false;
+      }
     }
     for (var k = 0; k < infoClips.length; k++) {
-      feedInfo(infoClips[k], infos[k], after);
+      feedInfo(infoClips[k], infos[k], after, k);
     }
     shoutClip.setProgress(frames < 6 ? 0.2 : shout[2]);
+    if (only >= 0 && shoutClip.dovView != undefined) {
+      shoutClip.dovView._visible = false;
+    }
     // The sheet shows a flash: Mirmulnir's health bar (TrueHUD's flashAV on a refused cost) and a refused shout
-    if (scene != "scene" && frames == 42) {
+    if (scene == "sheet" && frames == 42) {
       bossClips[0].flashAV(24, true);
       shoutClip.playFlash(true);
     }
     if (frames == 49) {
-      // What the DLL and the name plates rely on: uDisplayedResources (dovLines), the lift (Bars._y: 0, -6, -9) and where
-      // the drawn bar's top edge and lowest line end, in TrueHUD units from the anchor
-      for (var m = 0; m < infoClips.length; m++) {
-        var w = infoClips[m];
-        var bottom = w.dovView._y + (w.dovHealth._y + 5) * w.dovK;
-        if (w.dovPanel._visible) {
-          bottom = w.dovView._y + (w.dovPanel._y + w.dovL2) * w.dovK;
-        }
-        flash.external.ExternalInterface.call("dovTrace", infos[m][0] + "|lines=" + w.uDisplayedResources + "|lift=" + Math.round(w.Bars._y * 100) / 100 +
-          "|top=" + Math.round((w.dovView._y - 5 * w.dovK) * 100) / 100 + "|bottom=" + Math.round(bottom * 100) / 100 + "|alpha=" + Math.round(w._alpha));
-      }
-      for (var n = 0; n < bossClips.length; n++) {
-        var bb = bossClips[n];
-        flash.external.ExternalInterface.call("dovTrace", bosses[n][0].substr(0, 12) + "|lines=" + bb.uDisplayedResources + "|special=" + bb.bDisplayedSpecial +
-          "|name=" + bb.dovName.text + "|size=" + bb.dovNameSize + "|halfOuter=" + Math.round(bb.dovHalfOuter * 100) / 100);
+      readBack();
+      if (scene == "perf") {
+        perf();
       }
     }
     if (frames == 50) {

@@ -175,15 +175,14 @@ class Widgets.TrueHUD_InfoBar extends Widgets.TrueHUD_InfoBarBase
 		}
 
 		// Damage counter
+		// Dovakarn: TrueHUD's damage counter stays hidden (dovBuild); dovDamage draws it when bDisplayDamageCounter
 		if (uDisplayDamageCounter > a_newTargetType)
 		{
 			bDisplayDamageCounter = true;
-			DamageCounter._visible = true;
 		}
 		else 
 		{
 			bDisplayDamageCounter = false;
-			DamageCounter._visible = false;
 		}
 
 		// Width
