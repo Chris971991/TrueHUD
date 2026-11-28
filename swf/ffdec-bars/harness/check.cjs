@@ -2,8 +2,8 @@
 // compiled into harness.swf) in Ruffle inside headless Chrome (no window), the way the game stages TrueHUD's menu (a
 // 1280 x 720 movie in showAll at the screen's size), and asserts what it reads back.
 //
-//   node check.cjs --dir <folder> --modules <node_modules> --offset <fMultipleBossBarsOffset> [--chrome <chrome.exe>]
-//                  [--out <folder for the renders>] [--bg <picture of the game>] [--perf | --perf-only]
+//   node check.cjs --dir <folder> --modules <node_modules> --offset <fMultipleBossBarsOffset> [--anchor <fBossBarAnchorY>]
+//                  [--chrome <chrome.exe>] [--out <folder for the renders>] [--bg <picture of the game>] [--perf | --perf-only]
 //
 // <folder> holds harness.swf, the TrueHUD_Widgets.swf to check, TrueHUD 1.1.9's TrueHUD_Assets0-2.swf and Skyrim's
 // gfxfontlib.swf; <node_modules> holds puppeteer-core and @ruffle-rs/ruffle. --offset is the fMultipleBossBarsOffset the
@@ -16,6 +16,9 @@
 //    with and without a special bar, every bar with both lower lines and its damage counter: the traced boxes of
 //    neighbouring bars do not overlap, and neither do their pixels (each bar rendered alone over flat grey without its soft
 //    night: the rows it inks).
+//    Under the compass (Dovakarn keeps the compass on screen, 28/11/2026): handed the HUD Menu's compass foot, one to three bars with and
+//    without their lower lines at UI Scale 100%, 125% and 140%: the first bar's name box starts 4 HUD units under the foot, its ink below
+//    the foot's row, and the widget's _root.dovBossFoot is the stack's lowest foot.
 // 3. --perf: the script cost of a frame with 40 floating bars, 3 boss bars and the shout view (scene=perf), three runs;
 //    --perf-only: that alone (any widget build with dovTick, e.g. an older one to compare against).
 "use strict";
@@ -40,6 +43,9 @@ if (!opt.dir || !opt.modules || !opt.offset) {
   process.exit(2);
 }
 const OFFSET = Number(opt.offset);
+// The served fBossBarAnchorY (skyrp server-admin/player-settings/MCM/Settings/TrueHUD.ini): where the DLL puts the first boss bar before
+// the widget moves the stack under the compass
+const ANCHOR = opt.anchor || "0.11";
 const puppeteer = require(path.join(opt.modules, "puppeteer-core"));
 const RUFFLE = path.join(opt.modules, "@ruffle-rs", "ruffle");
 const CHROME = opt.chrome || ["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "/usr/bin/google-chrome"].find((p) => fs.existsSync(p));
@@ -205,6 +211,43 @@ const SCREENS = [[960, 540], [1280, 720], [1366, 768], [1920, 1080], [3440, 1440
         }
       }
     }
+      // 2b. Under the compass (Chris 28/11/2026: the compass stays, the boss bars below it; Dovakarn serves uBossBarModifyHUD 0 and
+      // fBossBarAnchorY ANCHOR): handed the HUD Menu's compass foot as the client hands it (_root.dovCompassFoot), one, two and three
+      // bars, with and without their lower lines, at UI Scale 100%, 125% and 140%. The first bar's name box starts DOV_COMPASS_GAP HUD
+      // units under the foot, its ink (rendered alone over flat grey) below the foot's row, and the widget says the stack's foot
+      // (_root.dovBossFoot) where its lowest bar ends
+      for (const [W, H] of SCREENS) {
+        for (const ui of [1, 1.25, 1.4]) {
+          const scale = lootScale(W, H, ui);
+          // The HUD Menu's foot (local-tools/dovui hudmenu HLogic.compassFoot: the band's middle 36 stage units down, the shout meter's
+          // foot 21 of its units under it; these screens are 16:9 or wider, so the stage's top is the screen's)
+          const compass = Math.round((36 + 21 * scale) * 100) / 100;
+          for (const count of [1, 2, 3]) {
+            for (const full of ["0", "1"]) {
+              const tag = `${W}x${H} UI ${Math.round(ui * 100)}%, ${count} bar(s)${full === "1" ? ", no lower lines" : ""}, compass foot ${compass}`;
+              const vars = { scene: "stack", scale: String(scale), offset: String(OFFSET), anchor: ANCHOR, compass: String(compass), count: String(count), full, shout: "0", special: "0" };
+              const shot = OUT ? path.join(OUT, `compass-${W}x${H}-ui${Math.round(ui * 100)}-${count}${full === "1" ? "-nolines" : ""}.png`) : null;
+              const all = await run(browser, W, H, vars, shot ? { bg: opt.bg, shot } : null);
+              const boss = all.lines.filter((l) => l.startsWith("boss|")).map((l) => ({ k: Number(field(l, "k")), top: Number(field(l, "top")), bottom: Number(field(l, "bottom")), lines: Number(field(l, "lines")) }));
+              const stack = all.lines.find((l) => l.startsWith("stack|"));
+              const s = Math.min(W / 1280, H / 720), ox = (W - 1280 * s) / 2;
+              const one = await run(browser, W, H, Object.assign({}, vars, { only: "0", ground: "0" }), { rows: [Math.floor(ox + 100 * s), Math.ceil(ox + 1180 * s)] });
+              check(() => {
+                assert.equal(boss.length, count);
+                for (const b of boss) assert.equal(b.lines, full === "1" ? 0 : 2, "lower lines");
+                // (the boss bar's scale exactly: the trace rounds it to two places)
+                const bk = Math.min(scale, 1), gap = 4 * bk;
+                assert.ok(Math.abs(boss[0].top - (compass + gap)) < 0.05, `the first bar's top ${boss[0].top}, not the compass foot ${compass} + ${gap}`);
+                for (let i = 0; i + 1 < boss.length; i++) assert.ok(boss[i].bottom < boss[i + 1].top, `bar ${i} foot ${boss[i].bottom} above bar ${i + 1} top ${boss[i + 1].top}`);
+                // (from the first bar: a long name further down steps to a smaller size, its box lower)
+                const lowest = boss[0].top + (boss.length - 1) * OFFSET + (36.7 + 23) * bk;
+                assert.ok(stack && Math.abs(Number(field(stack, "foot")) - lowest) < 0.05, `the stack's foot ${stack && field(stack, "foot")}, not ${lowest}`);
+                assert.ok(one.rows && one.rows[0] > compass * s, `the first bar inks from row ${one.rows && one.rows[0]}, the compass ends at ${Math.round(compass * s)}`);
+              }, `${tag}: first bar's top ${boss[0] && boss[0].top}, ink from row ${one.rows ? one.rows[0] : "none"} (compass at ${Math.round(compass * s)}), foot ${stack && field(stack, "foot")}`);
+            }
+          }
+        }
+      }
     }
     // 3. Frame cost
     if (opt.perf) {

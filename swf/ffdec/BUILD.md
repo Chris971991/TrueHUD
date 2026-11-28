@@ -145,12 +145,26 @@ need Adobe Animate to publish, so the shipped SWF is built from the released one
      more is held at any UI Scale up to 140% (the most asked is 0.98, 1366x768 at 140%), and smaller screens are held to 1.
      The damage counter must stay on the name line (alignment 1 or 2, TrueHUD's default 2); centred it sits under the
      lower lines, past the reach.
+   - **Under the compass** (28/11/2026; Chris: "i'd prefer the compass not to dissappear when there is a boss level enemy. can you
+     not have their health/details bar below the compass instead of replacing the compass?"): Dovakarn serves `[BossBars]
+     uBossBarModifyHUD = 0`, so the DLL no longer hides the HUD Menu's compass (`TrueHUDMenu::RefreshBossBarIndexes`, kHideCompass
+     set `CompassShoutMeterHolder._alpha` 0) nor adds the standalone shout indicator (the compass's own shout meter shows the
+     voice), and `fBossBarAnchorY = 0.11`. `TrueHUD_BossBar` moves every boss bar's `dovView` by one shift (`dovTick` after
+     `super.dovTick`, `dovStack` run by the first of `dovBosses`): the first bar's name box (`DOV_TOP` 36.7 HUD units above its
+     middle, 46.7 while a special bar shows, sliding with its tween) stands `DOV_COMPASS_GAP` 4 HUD units under the compass's foot,
+     and the rest stay `fMultipleBossBarsOffset` apart under it. The foot is `_root.dovCompassFoot` (stage units), which Dovakarn's
+     client copies from the HUD Menu (skyrp `nativeHud.ts readBossBars`); without it, the HUD Menu's place on a 16:9 or wider screen
+     (`DOV_COMPASS_MID` 36 + `DOV_COMPASS_FOOT` 21 x `_root.dovLootScale`). The widget writes where its boss bars on screen end to
+     `_root.dovBossFoot` (stage units, the lowest bar's middle + `DOV_FOOT` 23 x its scale; -1 once the last bar goes,
+     `dovDispose`), which the client hands on so the HUD Menu's quest and skill notes and Dovakarn's toast move down by as far as
+     the bars reach below the compass. All of it is in `TrueHUD_BossBar.as`: `TrueHUD_InfoBarBase` (branch 32498) is unchanged.
    - **The floating bar** over heads: 10 units tall at a fixed 0.72 (the name plates are laid out in TrueHUD's stage
      units, not the UI Scale), so the drawn bar is `fInfoBarWidth` (or the target's width) wide and reaches 3.6 TrueHUD
      units above and below its point; the lower lines fit inside the lift step 2 gives them (one line: 3.33 gap + 5 =
      8.33 units = 6 TrueHUD units, two: 12.33 units, about 9), so the stack's foot stays where the health bar's is.
      Dovakarn's name plates (`nameplates.ts` `BAR_FRAME_HALF`, `BAR_HALF_HEIGHT`) are laid out on that 3.6.
-   - **The standalone shout indicator** (shown while a boss bar hides the compass): the widget is hidden and
+   - **The standalone shout indicator** (shown while a boss bar hides the compass; not in Dovakarn since 28/11/2026, whose settings
+     keep the compass and its shout meter, but still drawn in our look should those settings change): the widget is hidden and
      `dovShoutView` stands beside it in the same container (depth 1048000), at the nearest boss bar's right end past its
      turned square, following the widget's fade: a turned square on a soft night filling with `gold` from the bottom as
      the voice comes back, its edge `gold-bright` for 0.75 s when it is ready and blinking ember (`#F0624F`) for 1.2 s on
@@ -184,13 +198,17 @@ need Adobe Animate to publish, so the shipped SWF is built from the released one
    The donor is Dovakarn's HUD Menu movie (skyrp `client-deps/common/Data/Interface/hudmenu.swf`, sha256
    `5f99e40c616070320059797056a271538ae8f82c93845b78038f4154c6c14e2b`): Sovngarde Bold (Copyright (c) 2016, mjorka,
    mjorka.net, SIL Open Font License 1.1) as "Dov Sovngarde". The result used by Dovakarn has sha256
-   `39404d79e66a2791ea44ce9406444e54b46939bcf26067d476071c2ce1c57d53` (144,432 bytes; before the review, at `c35609a`,
-   `d14e085bf4ba8878859d9fc621a7a5440977292a19f6e4ee24904a780b9868a2`); the same commands give the same bytes again, and
-   FFDec prints no "The class is long" warning. Decompiling it and step 6's file shows only those four scripts changed.
+   `59459313cfc076e652af7aa0978c82552cdc82ec798e5e52d0be82d6961fd287` (144,942 bytes, 28/11/2026, the boss bars under the
+   compass; at `a4da1f1`, the review, `39404d79e66a2791ea44ce9406444e54b46939bcf26067d476071c2ce1c57d53`, 144,432 bytes;
+   before the review, at `c35609a`, `d14e085bf4ba8878859d9fc621a7a5440977292a19f6e4ee24904a780b9868a2`); the same commands give
+   the same bytes again, and FFDec prints no "The class is long" warning. Decompiling it and step 6's file shows only those four
+   scripts changed.
 
    `swf/ffdec-bars/harness/scripts/frame_1/DoAction.as` is an offline stage (compile it with `-importScript` into any
-   one-frame AS2 SWF of 1280 x 720). It places the widgets as the DLL does: boss bars at `fBossBarAnchorX/Y` (0.5, 0.08),
-   each further one FlashVar `offset` lower, and the shout indicator at the first one's end at 50%. It feeds them the
+   one-frame AS2 SWF of 1280 x 720). It places the widgets as the DLL does: boss bars at `fBossBarAnchorX/Y` (0.5, FlashVar
+   `anchor`, 0.08 by default), each further one FlashVar `offset` lower, and the shout indicator at the first one's end at 50%
+   (`shout=0`: none, as Dovakarn's settings). FlashVar `compass` stands in for the client's `_root.dovCompassFoot`; the boss
+   bars are configured as Dovakarn serves them (lower lines centred). It feeds them the
    DLL's calls each frame, drops health so the trail shows (phantom held 30 s), and, before "ready", reports each floating
    bar's lines, lift, drawn top and foot and each boss bar's drawn box on the stage through `dovTrace`. FlashVar `scene`
    picks what it stands:
@@ -199,7 +217,8 @@ need Adobe Animate to publish, so the shipped SWF is built from the released one
      one bar and refuses one shout;
    - `scene`: one fight as in the game;
    - `stack`: three boss bars at the game's offset, each with both lower lines and its damage counter (`special=1` adds a
-     special bar; `only=<i>` draws one alone and `ground=0` drops its soft night, for a pixel read-back);
+     special bar; `only=<i>` draws one alone and `ground=0` drops its soft night, for a pixel read-back; `count=1..3` how many,
+     `full=1` every pool full so no lower lines show); it also reports `stack|foot=..|shift=..` (`_root.dovBossFoot`);
    - `perf`: 40 floating bars (one in four hidden as TrueHUD hides them) and 3 boss bars, reporting the script time of a
      frame.
 
@@ -211,11 +230,14 @@ need Adobe Animate to publish, so the shipped SWF is built from the released one
    `puppeteer-core` and `@ruffle-rs/ruffle` in the `--modules` folder):
 
    ```
-   node swf/ffdec-bars/harness/check.cjs --dir <folder with harness.swf, TrueHUD_Widgets.swf, TrueHUD_Assets0-2.swf, gfxfontlib.swf> --modules <node_modules> --offset 74 [--out <renders>] [--bg <game picture>] [--perf]
+   node swf/ffdec-bars/harness/check.cjs --dir <folder with harness.swf, TrueHUD_Widgets.swf, TrueHUD_Assets0-2.swf, gfxfontlib.swf> --modules <node_modules> --offset 74 [--anchor 0.11] [--out <renders>] [--bg <game picture>] [--perf]
    ```
 
    It checks each floating bar's lines, lift, top (the edge 3.6 over the lifted point) and foot (3.46 to 3.6), and three
    stacked boss bars at 960x540, 1280x720, 1366x768, 1920x1080 and 3440x1440, at UI Scale 100% and 140%, with and
    without a special bar. Their traced boxes must be apart, and so must the rows each bar inks when rendered alone over
    flat grey. At 74 the narrowest gap is 5 px (960x540 and 1280x720 with a special bar). At 50 it fails 35 times, by up
-   to 32 px. `--perf-only` times the `perf` scene alone, for any build with `dovTick` (an older one to compare against).
+   to 32 px. Then under the compass: handed the HUD Menu's compass foot, one, two and three bars with and without their lower
+   lines at UI Scale 100%, 125% and 140% on each screen: the first bar's name box starts 4 HUD units under the foot, its ink
+   (alone over flat grey) below the foot's row, and `_root.dovBossFoot` is the lowest bar's foot. Skyrim's HUD Menu, Dovakarn's
+   HUD and these bars together: the workspace's `local-tools/dovui/hud/tools/boss-overlay.cjs --truehud <that folder>`. `--perf-only` times the `perf` scene alone, for any build with `dovTick` (an older one to compare against).

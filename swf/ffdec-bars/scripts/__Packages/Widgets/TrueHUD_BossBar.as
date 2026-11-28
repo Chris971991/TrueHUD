@@ -65,7 +65,26 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
    var uStaminaPenaltyColor;
    var uStaminaPhantomColor;
    var bDovBoss;
+   var dovView;
+   var dovC;
    var resourcesXOffset = 15;
+   // Dovakarn: the boss bars stand under Dovakarn's compass, which stays on screen (Chris 28/11/2026: "can you not have
+   // their health/details bar below the compass instead of replacing the compass?"; served [BossBars] uBossBarModifyHUD
+   // 0). The DLL places them at fBossBarAnchorY and fMultipleBossBarsOffset apart; every boss bar's view moves by one
+   // shift so the first one's name stands DOV_COMPASS_GAP HUD units under the compass's foot, wherever the screen and the
+   // UI Scale put it: the HUD Menu says that foot (_root.dovCompassFoot, stage units, handed over by Dovakarn's client,
+   // nativeHud.ts); without it the HUD Menu's own place on a 16:9 or wider screen (its band's middle 36 stage units
+   // down, the shout meter's foot 21 HUD units under it). The lowest foot of the boss bars on screen goes back the
+   // same way (_root.dovBossFoot, stage units, -1 for none): the HUD Menu's quest and skill notes and the HUD's toast
+   // stand under it. DOV_TOP: the name's box above the bar's middle (46.7 with a special bar); DOV_FOOT: the lower
+   // lines' foot with their halo under it (TrueHUD_InfoBarBase.dovDraw, BUILD.md step 7)
+   static var DOV_COMPASS_GAP = 4;
+   static var DOV_TOP = 36.7;
+   static var DOV_SPECIAL_LIFT = 10;
+   static var DOV_FOOT = 23;
+   static var DOV_COMPASS_MID = 36;
+   static var DOV_COMPASS_FOOT = 21;
+   static var dovShift = 0;
    function TrueHUD_BossBar()
    {
       super();
@@ -258,5 +277,88 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
       this.Indicator._x = _loc7_;
       this.IndicatorMask._width = _loc6_;
       this.IndicatorMask._x = _loc8_;
+   }
+   // Dovakarn: each frame, hidden or not, after TrueHUD's values reached the view: the first listed boss bar works out the
+   // stack's shift and foot, and every boss bar's view takes the shift (written only when it changes)
+   function dovTick()
+   {
+      super.dovTick();
+      var _loc2_ = Widgets.TrueHUD_InfoBarBase.dovBosses;
+      if(_loc2_[0] == this)
+      {
+         this.dovStack(_loc2_);
+      }
+      var _loc3_ = Widgets.TrueHUD_BossBar.dovShift;
+      if(this.dovView != undefined && this.dovView._y != _loc3_)
+      {
+         this.dovView._y = _loc3_;
+      }
+   }
+   function dovStack(a_list)
+   {
+      var _loc8_ = this.dovScale();
+      var _loc5_ = Number(_root.dovCompassFoot);
+      if(isNaN(_loc5_) || _loc5_ <= 0 || _loc5_ > 360)
+      {
+         var _loc9_ = Number(_root.dovLootScale);
+         if(isNaN(_loc9_) || _loc9_ < 0.2 || _loc9_ > 4)
+         {
+            _loc9_ = Widgets.TrueHUD_InfoBarBase.DOV_UNIT;
+         }
+         _loc5_ = Widgets.TrueHUD_BossBar.DOV_COMPASS_MID + Widgets.TrueHUD_BossBar.DOV_COMPASS_FOOT * _loc9_;
+      }
+      var _loc6_ = undefined;
+      var _loc7_ = 0;
+      var _loc2_;
+      var _loc3_;
+      _loc3_ = 0;
+      while(_loc3_ < a_list.length)
+      {
+         _loc2_ = a_list[_loc3_];
+         if(_loc2_._parent != undefined)
+         {
+            if(_loc6_ == undefined || _loc2_._y < _loc6_)
+            {
+               _loc6_ = _loc2_._y;
+            }
+            if(_loc2_.dovC.st > _loc7_)
+            {
+               _loc7_ = _loc2_.dovC.st;
+            }
+         }
+         _loc3_ = _loc3_ + 1;
+      }
+      if(_loc6_ == undefined)
+      {
+         return undefined;
+      }
+      var _loc10_ = Widgets.TrueHUD_BossBar.DOV_TOP + _loc7_ * Widgets.TrueHUD_BossBar.DOV_SPECIAL_LIFT;
+      var _loc11_ = Math.round((_loc5_ + (Widgets.TrueHUD_BossBar.DOV_COMPASS_GAP + _loc10_) * _loc8_ - _loc6_) * 100) / 100;
+      Widgets.TrueHUD_BossBar.dovShift = _loc11_;
+      var _loc4_ = -1;
+      _loc3_ = 0;
+      while(_loc3_ < a_list.length)
+      {
+         _loc2_ = a_list[_loc3_];
+         if(_loc2_._parent != undefined && _loc2_._visible && _loc2_._alpha > 0)
+         {
+            _loc4_ = Math.max(_loc4_,_loc2_._y + _loc11_ + Widgets.TrueHUD_BossBar.DOV_FOOT * _loc8_);
+         }
+         _loc3_ = _loc3_ + 1;
+      }
+      _loc4_ = Math.round(_loc4_ * 100) / 100;
+      if(_root.dovBossFoot != _loc4_)
+      {
+         _root.dovBossFoot = _loc4_;
+      }
+   }
+   // The last boss bar gone: no foot (while others stay, the first of them says theirs next frame)
+   function dovDispose()
+   {
+      super.dovDispose();
+      if(Widgets.TrueHUD_InfoBarBase.dovBosses.length == 0)
+      {
+         _root.dovBossFoot = -1;
+      }
    }
 }
