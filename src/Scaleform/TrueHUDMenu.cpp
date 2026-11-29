@@ -193,6 +193,59 @@ namespace Scaleform
 		return RemoveActorInfoBar(a_actorHandle, WidgetRemovalMode::Normal);
 	}
 
+	bool TrueHUDMenu::NoteBossFight(RE::ObjectRefHandle a_actorHandle)
+	{
+		using WidgetState = WidgetBase::WidgetState;
+		using WidgetStateMode = InfoBarBase::WidgetStateMode;
+
+		if (!_view) {
+			return false;
+		}
+
+		Locker locker(_lock);
+
+		auto it = _bossInfoBarMap.find(a_actorHandle);
+		if (it != _bossInfoBarMap.end() && it->second->_widgetState >= WidgetState::kPendingRemoval) {
+			// On its way out: called back while it still fades and is not hidden, else taken out now and a fresh one added
+			// below (as NoteActorFight does for a floating bar)
+			RE::GFxValue ready;
+			RE::GFxValue hidden;
+			it->second->_object.Invoke("isReadyToRemove", &ready);
+			it->second->_object.Invoke("isHidden", &hidden);
+			if (it->second->_widgetState == WidgetState::kRemoved || (ready.IsBool() && ready.GetBool()) || (hidden.IsBool() && hidden.GetBool())) {
+				RemoveBossInfoBar(a_actorHandle, WidgetRemovalMode::Immediate);
+				it = _bossInfoBarMap.end();
+			} else {
+				it->second->SetWidgetState(WidgetStateMode::kAdd);
+			}
+		}
+
+		if (it == _bossInfoBarMap.end()) {
+			// (past uBossBarMaxCount it waits in the queue: no widget to keep yet)
+			AddBossInfoBar(a_actorHandle);
+			it = _bossInfoBarMap.find(a_actorHandle);
+			if (it == _bossInfoBarMap.end()) {
+				return false;
+			}
+		}
+
+		it->second->NoteFight();
+		return true;
+	}
+
+	bool TrueHUDMenu::RemoveBossInfoBarOnCombatEnd(RE::ObjectRefHandle a_actorHandle)
+	{
+		{
+			Locker locker(_lock);
+			auto it = _bossInfoBarMap.find(a_actorHandle);
+			if (it != _bossInfoBarMap.end() && it->second->IsInFight()) {
+				return false;
+			}
+		}
+
+		return RemoveBossInfoBar(a_actorHandle, WidgetRemovalMode::Normal);
+	}
+
 	bool TrueHUDMenu::HasBossInfoBar(RE::ObjectRefHandle a_actorHandle)
 	{
 		Locker locker(_lock);

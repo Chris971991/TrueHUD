@@ -47,8 +47,15 @@ namespace Papyrus
 		} else {
 			bShowsBars = Settings::uInfoBarDisplayOthers > InfoBarsDisplayMode::kNever;
 		}
+		// Dovakarn (29/11/2026): a boss gets its boss bar added or kept instead, for the same keep time, whatever its combat
+		// state in this game says (a dragon another game hosts: its copy's own combat here goes on and off)
+		auto hudHandler = HUDHandler::GetSingleton();
+		if (Settings::bEnableBossBars && hudHandler->CheckActorForBoss(a_actor->GetHandle())) {
+			hudHandler->NoteBossFight(a_actor->GetHandle());
+			return;
+		}
 		if (bShowsBars) {
-			HUDHandler::GetSingleton()->NoteActorFight(a_actor->GetHandle());
+			hudHandler->NoteActorFight(a_actor->GetHandle());
 		}
 	}
 

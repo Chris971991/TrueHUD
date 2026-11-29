@@ -231,3 +231,27 @@ and compares its redraw inputs as numbers; the standalone shout view finds the b
 container. `swf/ffdec-bars/harness/check.cjs` renders the harness and checks the floating bars' tops and feet and the
 stacked boss bars' pixels. **The DLL is not rebuilt**: served `0228de58...` and dev `3d73aa74...` (`f470e59`) still pair
 with the widget. The widget's sha256 is `39404d79e66a2791ea44ce9406444e54b46939bcf26067d476071c2ce1c57d53`.
+
+## Boss bars kept for a noted fight (branch `dovakarn/1.1.9-boss-keep`, 29/11/2026)
+
+From `dovakarn/1.1.9-real-bars` at `23b7515`, built the same two ways. Seen in Dovakarn's dragon fight check (round 7, 29/11/2026): the
+boss bar of a dragon another game hosts went inside the fight, at the moment the dragon's copy left combat in this game (its own AI,
+not the fight, decides that). TrueHUD shows a boss bar only while its actor is in combat and hostile (`InfoBarBase::UpdateInfo`) and
+takes it at the combat's end (`HUDHandler::ProcessEvent(TESCombatEvent)`), so the bar followed the copy's flag, not the fight.
+
+- **`DovakarnBars.Fight(akActor)` on a boss** (`src/Papyrus.cpp`; `CheckActorForBoss`, with boss bars on) now adds or keeps its BOSS
+  bar (`HUDHandler::NoteBossFight`, `TrueHUDMenu::NoteBossFight`: added when it has none, called back while it fades, taken out and
+  added afresh when it has faded or was hidden, as `NoteActorFight` does for a floating bar) and marks it in a fight
+  (`InfoBarBase::NoteFight`) for `fInfoBarFightKeepTime`. Before, it asked for a floating bar, which a boss never shows while it has a
+  boss bar. Anyone else: unchanged.
+- **The keep time holds the boss bar:** `UpdateInfo` keeps a boss bar while it is in a noted fight whatever the actor's combat state
+  (a teammate's never), the combat end leaves it (`RemoveBossInfoBarOnCombatEnd`), and `BossInfoBar::Update` runs the time down as
+  `ActorInfoBar::Update` does (at most a quarter of a second a frame). Once it is out, TrueHUD's own rule decides again: the bar
+  goes when the actor is out of combat. A killed boss's bar leaves as before.
+- Dovakarn's client calls `DovakarnBars.Fight` on a dragon's copy once a second while its fight with the player stands (the hold in
+  Dovakarn's `sync/flyingCopy.ts`, 30 s after the last word), so the bar stays for the fight and 5 s after.
+
+`DovakarnBars.pex` and the widget are unchanged (no new Papyrus function). Dovakarn's builds: served sha256
+`db12557b9b0e76e8eac92ccefe9352113ccf382ff0772161c043c60f9852301d` (1,186,816 bytes), dev
+`eb6ba624dc69200f46db17fb90d4dce403b9cf89ac35f82d39c8423460d967f8` (1,201,152 bytes) (CommonLibSSE-NG `cab9f743f`,
+`-DTRUEHUD_DOVAKARN_DEFAULTS=ON`). The served one holds `_root.dovLines` and none of the dev strings. Not yet run in a game.

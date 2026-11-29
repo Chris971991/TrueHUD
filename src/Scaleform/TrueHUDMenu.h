@@ -143,6 +143,11 @@ namespace Scaleform
 		bool HasBossInfoBar(RE::ObjectRefHandle a_actorHandle);
 		bool AddBossInfoBar(RE::ObjectRefHandle a_actorHandle);
 		bool RemoveBossInfoBar(RE::ObjectRefHandle a_actorHandle, WidgetRemovalMode a_removalMode);
+		// Dovakarn: a boss in a fight with the player: its boss bar added (or called back while it fades) and kept for
+		// fInfoBarFightKeepTime, whatever its combat state (UpdateInfo); false when no boss bar could be had (queued past the most)
+		bool NoteBossFight(RE::ObjectRefHandle a_actorHandle);
+		// Dovakarn: the boss's combat ended: its boss bar leaves (TrueHUD's Normal removal) unless a noted fight still keeps it
+		bool RemoveBossInfoBarOnCombatEnd(RE::ObjectRefHandle a_actorHandle);
 
 		bool AddShoutIndicator();
 		bool RemoveShoutIndicator();

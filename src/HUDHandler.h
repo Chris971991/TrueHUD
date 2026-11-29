@@ -64,6 +64,10 @@ public:
 	bool HasBossInfoBar(RE::ObjectRefHandle a_actorHandle);
 	void AddBossInfoBar(RE::ObjectRefHandle a_actorHandle);
 	void RemoveBossInfoBar(RE::ObjectRefHandle a_actorHandle, WidgetRemovalMode a_removalMode = WidgetRemovalMode::Immediate);
+	// Dovakarn: a boss in a fight with the player (DovakarnBars.Fight): its boss bar added or kept for fInfoBarFightKeepTime
+	void NoteBossFight(RE::ObjectRefHandle a_actorHandle);
+	// Dovakarn: a boss's combat ended (the combat event): its boss bar leaves unless a noted fight still keeps it
+	void RemoveBossInfoBarOnCombatEnd(RE::ObjectRefHandle a_actorHandle);
 
 	void AddShoutIndicator();
 	void RemoveShoutIndicator();

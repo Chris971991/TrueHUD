@@ -14,6 +14,15 @@ namespace Scaleform
 			return;
 		}
 
+		// Dovakarn: the keep time of a noted fight (TrueHUDMenu::NoteBossFight) runs down as a floating bar's does
+		// (ActorInfoBar::Update): by at most a quarter of a second a frame, so a stall does not use it up
+		if (_fightTimeLeft > 0.f) {
+			const float step = a_deltaTime < 0.25f ? a_deltaTime : 0.25f;
+			if (step > 0.f) {
+				_fightTimeLeft = step < _fightTimeLeft ? _fightTimeLeft - step : 0.f;
+			}
+		}
+
 		UpdateInfo();
 	}
 

@@ -165,6 +165,11 @@ namespace Scaleform
 
 			const auto shouldBarBeDisplayed = [&]() {
 				if (_barType == BarType::kBossInfoBar) {
+					// Dovakarn: a boss in a noted fight with the player (DovakarnBars.Fight) keeps its bar for the keep time
+					// whatever this game says of its combat (a dragon another game hosts goes in and out of combat here)
+					if (!bIsTeammate && IsInFight()) {
+						return true;
+					}
 					return !bIsTeammate && actor->IsInCombat() && actor->IsHostileToActor(playerCharacter);
 				} else if (_barType == BarType::kActorInfoBar) {
 					// Dovakarn: an actor the player hit or was hit by keeps its bar for the keep time, in combat or not

@@ -91,8 +91,9 @@ HUDHandler::EventResult HUDHandler::ProcessEvent(const RE::TESCombatEvent* a_eve
 					}
 
 				} else if (a_event->newState == CombatState::kNone) {  // Combat end, remove bar
+					// Dovakarn: a boss bar a noted fight still keeps (NoteBossFight) stays for its keep time too
 					if (Settings::bEnableBossBars) {
-						HUDHandler::GetSingleton()->RemoveBossInfoBar(actorHandle, WidgetRemovalMode::Normal);
+						HUDHandler::GetSingleton()->RemoveBossInfoBarOnCombatEnd(actorHandle);
 					}
 
 					// Dovakarn: a bar a fight with the player still keeps (NoteActorFight) stays for its keep time
@@ -503,6 +504,39 @@ void HUDHandler::RemoveBossInfoBar(RE::ObjectRefHandle a_actorHandle, WidgetRemo
 	if (a_actorHandle) {
 		AddHUDTask([a_actorHandle, a_removalMode](TrueHUDMenu& a_menu) {
 			a_menu.RemoveBossInfoBar(a_actorHandle, a_removalMode);
+		});
+	}
+}
+
+// Dovakarn (29/11/2026): a boss the game server or Dovakarn's client says is in a fight with the player (DovakarnBars.Fight). A dragon
+// another game hosts went in and out of combat in this game and its boss bar went with it, inside the fight. Only the handle crosses
+// to the menu's thread, as with NoteActorFight; the bar and its keep time are touched there alone (TrueHUDMenu::NoteBossFight)
+void HUDHandler::NoteBossFight(RE::ObjectRefHandle a_actorHandle)
+{
+	if (!Settings::bEnableBossBars || Settings::fInfoBarFightKeepTime <= 0.f) {
+		return;
+	}
+
+	if (a_actorHandle.native_handle() == 0x100000) {
+		return;
+	}
+
+	if (a_actorHandle) {
+		AddHUDTask([a_actorHandle](TrueHUDMenu& a_menu) {
+			[[maybe_unused]] const bool bKept = a_menu.NoteBossFight(a_actorHandle);
+			DOV_BAR_LOG("boss fight noted [{}]: {}", Utils::Describe(a_actorHandle), bKept ? "its boss bar is kept" : "no boss bar (queued past the most, or the movie gave no widget)");
+		});
+	}
+}
+
+// Dovakarn (29/11/2026): a boss's combat ended. TrueHUD's own removal, unless a noted fight still keeps the boss bar; decided on the
+// menu's thread, where the keep time lives. UpdateInfo lets it go once the keep time is over and the boss is out of combat
+void HUDHandler::RemoveBossInfoBarOnCombatEnd(RE::ObjectRefHandle a_actorHandle)
+{
+	if (a_actorHandle) {
+		AddHUDTask([a_actorHandle](TrueHUDMenu& a_menu) {
+			[[maybe_unused]] const bool bLeaving = a_menu.RemoveBossInfoBarOnCombatEnd(a_actorHandle);
+			DOV_BAR_LOG("boss combat over for [{}]: {}", Utils::Describe(a_actorHandle), bLeaving ? "its boss bar leaves" : "no boss bar, or a noted fight still keeps it");
 		});
 	}
 }
