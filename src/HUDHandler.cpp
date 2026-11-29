@@ -885,7 +885,7 @@ void HUDHandler::RemoveAllWidgets()
 	});
 }
 
-bool HUDHandler::CheckActorForBoss(RE::ObjectRefHandle a_refHandle)
+bool HUDHandler::CheckActorForBoss(RE::ObjectRefHandle a_refHandle, bool a_bAnyHostility /*= false*/)
 {
 	if (!a_refHandle) {
 		return false;
@@ -894,8 +894,10 @@ bool HUDHandler::CheckActorForBoss(RE::ObjectRefHandle a_refHandle)
 	auto playerCharacter = RE::PlayerCharacter::GetSingleton();
 	auto actor = a_refHandle.get()->As<RE::Actor>();
 	if (actor && playerCharacter && (actor != playerCharacter)) {
-		// Check whether the target is even alive or hostile first
-		if (actor->IsDead() || (actor->AsActorState()->IsBleedingOut() && actor->IsEssential()) || !actor->IsHostileToActor(playerCharacter)) {
+		// Check whether the target is even alive or hostile first. Dovakarn (30/11/2026): a_bAnyHostility skips the hostility part, for
+		// a fight Dovakarn's client or the game server notes (DovakarnBars.Fight): a dragon another game hosts is held at Aggression 0
+		// in this game and reads IsHostileToActor(player) false, so its noted fight got a floating bar, never its boss bar
+		if (actor->IsDead() || (actor->AsActorState()->IsBleedingOut() && actor->IsEssential()) || (!a_bAnyHostility && !actor->IsHostileToActor(playerCharacter))) {
 			return false;
 		}
 

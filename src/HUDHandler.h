@@ -120,7 +120,8 @@ public:
 
 	void RemoveAllWidgets();
 
-	bool CheckActorForBoss(RE::ObjectRefHandle a_refHandle);
+	// a_bAnyHostility (Dovakarn): a boss by its race, NPC or location lists whatever its hostility to the player (a noted fight)
+	bool CheckActorForBoss(RE::ObjectRefHandle a_refHandle, bool a_bAnyHostility = false);
 
 	void OnPreLoadGame();
 	void OnSettingsUpdated();

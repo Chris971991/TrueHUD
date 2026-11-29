@@ -255,3 +255,22 @@ takes it at the combat's end (`HUDHandler::ProcessEvent(TESCombatEvent)`), so th
 `db12557b9b0e76e8eac92ccefe9352113ccf382ff0772161c043c60f9852301d` (1,186,816 bytes), dev
 `eb6ba624dc69200f46db17fb90d4dce403b9cf89ac35f82d39c8423460d967f8` (1,201,152 bytes) (CommonLibSSE-NG `cab9f743f`,
 `-DTRUEHUD_DOVAKARN_DEFAULTS=ON`). The served one holds `_root.dovLines` and none of the dev strings. Not yet run in a game.
+
+### Follow-up: a noted fight's boss bar whatever the boss's hostility (same branch, 30/11/2026)
+
+Seen in Dovakarn's dragon fight check (round 10, 30/11/2026): the copy of a dragon another game hosts showed a FLOATING bar for the
+whole fight, never its boss bar. Dovakarn holds such a copy at Aggression 0 (so its own AI never starts a fight), and it reads
+`IsHostileToActor(player)` false, while `HUDHandler::CheckActorForBoss` refused any actor not hostile to the player, so
+`DovakarnBars.Fight` fell through to `NoteActorFight`.
+
+- **`HUDHandler::CheckActorForBoss(handle, a_bAnyHostility)`**: a second parameter (default false, TrueHUD's own rule) that skips
+  the hostility part. The race, NPC, blacklist and location lists decide as before, and a dead boss, or an essential one bleeding out,
+  is still refused.
+- **`DovakarnBars.Fight`** asks it with `a_bAnyHostility` true, for anyone but a teammate or summon (`UpdateInfo` would take a
+  teammate's boss bar at once): a boss by the lists gets its boss bar for the noted fight whatever its hostility. Every other path
+  (a combat start, a hit) keeps TrueHUD's own rule.
+
+`DovakarnBars.pex` and the widget are unchanged. Dovakarn's builds: served sha256
+`5e873ba1a9e9cadd7d1e018937974a9d6e0099225111af0358b5428fab6e18fb` (1,186,816 bytes), dev
+`616414b2c800d6b82725368757da713a79c40497ae8bed4b0a46acd68ad68ee3` (1,201,152 bytes) (CommonLibSSE-NG `cab9f743f`,
+`-DTRUEHUD_DOVAKARN_DEFAULTS=ON`). The served one holds `_root.dovLines` and none of the dev strings. Not yet run in a game.
