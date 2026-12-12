@@ -295,4 +295,4 @@ The widget also lays the boss bars out itself, tight to what each shows: one alo
 step 8; Chris 13/12/2026: "look how much room it takes up", "stack them into 2 columns"). The DLL is the same: its offset only orders them.
  Dovakarn's builds: served sha256 `5ac36c767fa17c684d8afff1d1e2123b0569d8d52d498de27217ba56c35d9d5f` (1,190,400 bytes), dev
 `feaed05faa17a96e6a5b7c3086e9be71c19919897f79f9663daea85822e9b3c5` (1,204,224 bytes) (CommonLibSSE-NG `cab9f743f`, `-DTRUEHUD_DOVAKARN_DEFAULTS=ON`, MSVC 14.52).
-Not yet run in a game.
+In game 13/12/2026: one to four dragons fighting, effect icons under each, two players: no fault seen.
