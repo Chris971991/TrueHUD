@@ -3,7 +3,7 @@
 // 1280 x 720 movie in showAll at the screen's size), and asserts what it reads back.
 //
 //   node check.cjs --dir <folder> --modules <node_modules> --offset <fMultipleBossBarsOffset> [--anchor <fBossBarAnchorY>]
-//                  [--chrome <chrome.exe>] [--out <folder for the renders>] [--bg <picture of the game>] [--perf | --perf-only]
+//                  [--chrome <chrome.exe>] [--out <folder for the renders>] [--bg <picture of the game>] [--screens <WxH,...>] [--perf | --perf-only]
 //
 // <folder> holds harness.swf, the TrueHUD_Widgets.swf to check, TrueHUD 1.1.9's TrueHUD_Assets0-2.swf and Skyrim's
 // gfxfontlib.swf; <node_modules> holds puppeteer-core and @ruffle-rs/ruffle. --offset is the fMultipleBossBarsOffset the
@@ -150,7 +150,8 @@ async function inkRows(browser, b64, W, H, [x0, x1]) {
 
 const field = (line, k) => { const m = new RegExp(`\\|${k}=([^|]*)`).exec(line); return m ? m[1] : undefined; };
 
-const SCREENS = [[960, 540], [1280, 720], [1366, 768], [1920, 1080], [3440, 1440]];
+// --screens 1920x1080,3440x1440: those alone
+const SCREENS = [[960, 540], [1280, 720], [1366, 768], [1920, 1080], [3440, 1440]].filter(([w, h]) => !opt.screens || opt.screens.split(",").includes(`${w}x${h}`));
 
 (async () => {
   await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
@@ -228,20 +229,26 @@ const SCREENS = [[960, 540], [1280, 720], [1366, 768], [1920, 1080], [3440, 1440
               const vars = { scene: "stack", scale: String(scale), offset: String(OFFSET), anchor: ANCHOR, compass: String(compass), count: String(count), full, shout: "0", special: "0" };
               const shot = OUT ? path.join(OUT, `compass-${W}x${H}-ui${Math.round(ui * 100)}-${count}${full === "1" ? "-nolines" : ""}.png`) : null;
               const all = await run(browser, W, H, vars, shot ? { bg: opt.bg, shot } : null);
-              const boss = all.lines.filter((l) => l.startsWith("boss|")).map((l) => ({ k: Number(field(l, "k")), top: Number(field(l, "top")), bottom: Number(field(l, "bottom")), lines: Number(field(l, "lines")) }));
+              const boss = all.lines.filter((l) => l.startsWith("boss|")).map((l) => ({ k: Number(field(l, "k")), mid: Number(field(l, "mid")), top: Number(field(l, "top")), bottom: Number(field(l, "bottom")), lines: Number(field(l, "lines")) }));
               const stack = all.lines.find((l) => l.startsWith("stack|"));
               const s = Math.min(W / 1280, H / 720), ox = (W - 1280 * s) / 2;
               const one = await run(browser, W, H, Object.assign({}, vars, { only: "0", ground: "0" }), { rows: [Math.floor(ox + 100 * s), Math.ceil(ox + 1180 * s)] });
               check(() => {
                 assert.equal(boss.length, count);
                 for (const b of boss) assert.equal(b.lines, full === "1" ? 0 : 2, "lower lines");
-                // (the boss bar's scale exactly: the trace rounds it to two places)
-                const bk = Math.min(scale, 1), gap = 4 * bk;
+                // Two or three are drawn smaller than one, never under 0.45 TrueHUD units a HUD unit (TrueHUD_BossBar DOV_CROWD, DOV_LEAST)
+                const one1 = Math.min(scale, 1), bk = one1 * Math.max([1, 0.8, 0.65][count - 1], Math.min(1, 0.45 / one1)), gap = 4 * bk;
+                for (const b of boss) assert.ok(Math.abs(b.k - bk) < 0.001, `drawn at ${b.k}, not ${bk}`);
                 assert.ok(Math.abs(boss[0].top - (compass + gap)) < 0.05, `the first bar's top ${boss[0].top}, not the compass foot ${compass} + ${gap}`);
-                for (let i = 0; i + 1 < boss.length; i++) assert.ok(boss[i].bottom < boss[i + 1].top, `bar ${i} foot ${boss[i].bottom} above bar ${i + 1} top ${boss[i + 1].top}`);
-                // (from the first bar: a long name further down steps to a smaller size, its box lower)
-                const lowest = boss[0].top + (boss.length - 1) * OFFSET + (36.7 + 23) * bk;
-                assert.ok(stack && Math.abs(Number(field(stack, "foot")) - lowest) < 0.05, `the stack's foot ${stack && field(stack, "foot")}, not ${lowest}`);
+                // Each bar takes the room of what it shows and 5 units to the next one's name (Chris 13/12/2026: "look how much room it takes up")
+                const foot = (full === "1" ? 8 : 23) * bk;
+                for (let i = 0; i + 1 < boss.length; i++) {
+                  assert.ok(boss[i].bottom < boss[i + 1].top, `bar ${i} foot ${boss[i].bottom} above bar ${i + 1} top ${boss[i + 1].top}`);
+                  assert.ok(Math.abs(boss[i + 1].mid - boss[i].mid - foot - (5 + 36.7) * bk) < 0.1, `bar ${i + 1} stands ${boss[i + 1].mid - boss[i].mid} under bar ${i}`);
+                }
+                // (the foot keeps the room of both lower lines, shown or not)
+                const lowest = boss[boss.length - 1].mid + 23 * bk;
+                assert.ok(stack && Math.abs(Number(field(stack, "foot")) - lowest) < 0.1, `the stack's foot ${stack && field(stack, "foot")}, not ${lowest}`);
                 assert.ok(one.rows && one.rows[0] > compass * s, `the first bar inks from row ${one.rows && one.rows[0]}, the compass ends at ${Math.round(compass * s)}`);
               }, `${tag}: first bar's top ${boss[0] && boss[0].top}, ink from row ${one.rows ? one.rows[0] : "none"} (compass at ${Math.round(compass * s)}), foot ${stack && field(stack, "foot")}`);
             }
@@ -270,11 +277,11 @@ const SCREENS = [[960, 540], [1280, 720], [1366, 768], [1920, 1080], [3440, 1440
               const push = have.filter((h) => h < i).length * ROW;
               assert.ok(Math.abs(now.boss[i].top - none.boss[i].top - push) < 0.05, `bar ${i} moved ${now.boss[i].top - none.boss[i].top}, not ${push}`);
               assert.ok(Math.abs(now.boss[i].row - none.boss[i].row - push) < 0.05, `bar ${i}'s row moved ${now.boss[i].row - none.boss[i].row}, not ${push}`);
-              assert.ok(now.boss[i].row >= now.boss[i].bottom - 0.05, `bar ${i}'s row at ${now.boss[i].row}, the bar ends at ${now.boss[i].bottom}`);
+              assert.ok(now.boss[i].row >= now.boss[i].bottom - 0.1, `bar ${i}'s row at ${now.boss[i].row}, the bar ends at ${now.boss[i].bottom}`);
               if (i < 2) assert.ok(now.boss[i].row + (have.includes(i) ? ROW : 0) < now.boss[i + 1].top, `bar ${i}'s row ends at ${now.boss[i].row + ROW}, bar ${i + 1} starts at ${now.boss[i + 1].top}`);
             }
             const foot = now.boss[2].row + (have.includes(2) ? ROW : 0);
-            assert.ok(Math.abs(now.foot - foot) < 0.05, `the stack's foot ${now.foot}, not ${foot}`);
+            assert.ok(Math.abs(now.foot - foot) < 0.1, `the stack's foot ${now.foot}, not ${foot}`);
           }, `icon rows under ${have.length ? have.join(", ") : "none"}: ${W}x${H} UI ${Math.round(ui * 100)}%`);
         }
       }

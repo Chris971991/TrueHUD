@@ -70,27 +70,38 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
    var resourcesXOffset = 15;
    // Dovakarn: the boss bars stand under Dovakarn's compass, which stays on screen (Chris 28/11/2026: "can you not have
    // their health/details bar below the compass instead of replacing the compass?"; served [BossBars] uBossBarModifyHUD
-   // 0). The DLL places them at fBossBarAnchorY and fMultipleBossBarsOffset apart; every boss bar's view moves by one
-   // shift so the first one's name stands DOV_COMPASS_GAP HUD units under the compass's foot, wherever the screen and the
-   // UI Scale put it: the HUD Menu says that foot (_root.dovCompassFoot, stage units, handed over by Dovakarn's client,
+   // 0). The DLL places them fMultipleBossBarsOffset apart, which only says their order here: this class stacks them itself
+   // (Chris 13/12/2026, on three of them: "look how much room it takes up"), each taking the room of what it shows and no
+   // more. The first one's name stands DOV_COMPASS_GAP HUD units under the compass's foot, wherever the screen and the UI
+   // Scale put it: the HUD Menu says that foot (_root.dovCompassFoot, stage units, handed over by Dovakarn's client,
    // nativeHud.ts); without it the HUD Menu's own place on a 16:9 or wider screen (its band's middle 36 stage units
    // down, the shout meter's foot 21 HUD units under it). The lowest foot of the boss bars on screen goes back the
    // same way (_root.dovBossFoot, stage units, -1 for none): the HUD Menu's quest and skill notes and the HUD's toast
-   // stand under it. DOV_TOP: the name's box above the bar's middle (46.7 with a special bar); DOV_FOOT: the lower
-   // lines' foot with their halo under it (TrueHUD_InfoBarBase.dovDraw, BUILD.md step 7)
+   // stand under it. In HUD units from a bar's middle, DOV_TOP: the name's box above it (46.7 with a special bar); DOV_BARE: the
+   // bar's own foot with its halo; DOV_LINES: the lower lines' foot with theirs, less what of them is out (dovReveal); DOV_FOOT:
+   // the foot with both lines out; DOV_APART: clear room between a bar's foot and the next one's name
    static var DOV_COMPASS_GAP = 4;
    static var DOV_TOP = 36.7;
    static var DOV_SPECIAL_LIFT = 10;
+   static var DOV_BARE = 8;
+   static var DOV_LINES = 12;
    static var DOV_FOOT = 23;
+   static var DOV_APART = 5;
    static var DOV_COMPASS_MID = 36;
    static var DOV_COMPASS_FOOT = 21;
-   static var dovShift = 0;
+   // Two or three boss bars are drawn smaller than one, never under DOV_LEAST TrueHUD units a HUD unit (a name still reads); Dovakarn's
+   // client draws their effect icons by the same shares (plateFx.ts BOSS_CROWD). dovCrowd: the share now, on its way to the one wanted
+   static var DOV_CROWD = [1,1,0.8,0.65];
+   static var DOV_LEAST = 0.45;
+   static var DOV_EASE_MS = 70;
+   static var dovCrowd = 1;
+   static var dovWhen = 0;
    // Dovakarn: a boss's effect icons stand in a row under its lower lines (Chris 12/12/2026), drawn by Dovakarn's client, not here.
-   // The client says who has one and how tall it is (_root.dovBossRows: "<stage units>|<form id, hex>|..."); every bar below such a bar
-   // moves down by it (dovPush). Where a bar's row goes is its dovRowY, which the DLL sends out with the actor it put in dovId
-   // (TrueHUDMenu::UpdateDrawnLines, _root.dovBossBars)
+   // The client says who has one and how tall it is (_root.dovBossRows: "<stage units>|<form id, hex>|..."); the bars below such a bar
+   // stand under the row. Where a bar's row goes is its dovRowY, which the DLL sends out with the actor it put in dovId
+   // (TrueHUDMenu::UpdateDrawnBosses, _root.dovBossBars). dovAt: where the bar's middle stands now (stage units), eased to its place
    var dovId;
-   var dovPush;
+   var dovAt;
    var dovRowY;
    function TrueHUD_BossBar()
    {
@@ -285,8 +296,8 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
       this.IndicatorMask._width = _loc6_;
       this.IndicatorMask._x = _loc8_;
    }
-   // Dovakarn: each frame, hidden or not, after TrueHUD's values reached the view: the first listed boss bar works out the
-   // stack's shift and foot, and every boss bar's view takes the shift (written only when it changes)
+   // Dovakarn: each frame, hidden or not, after TrueHUD's values reached the view: the first listed boss bar stacks them all, and
+   // every boss bar's view goes to its place (written only when it changes)
    function dovTick()
    {
       super.dovTick();
@@ -295,58 +306,79 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
       {
          this.dovStack(_loc2_);
       }
-      var _loc3_ = Widgets.TrueHUD_BossBar.dovShift;
-      if(this.dovPush > 0)
+      if(this.dovView == undefined || this.dovAt == undefined)
       {
-         _loc3_ += this.dovPush;
+         return undefined;
       }
-      if(this.dovView != undefined && this.dovView._y != _loc3_)
+      var _loc3_ = Math.round((this.dovAt - this._y) * 20) / 20;
+      if(this.dovView._y != _loc3_)
       {
          this.dovView._y = _loc3_;
       }
+      var _loc4_ = Widgets.TrueHUD_BossBar.dovCrowd * 100;
+      if(this.dovView.dovScaled != _loc4_)
+      {
+         this.dovView.dovScaled = _loc4_;
+         this.dovView._xscale = _loc4_;
+         this.dovView._yscale = _loc4_;
+      }
+   }
+   function dovShows()
+   {
+      return this._parent != undefined && this._visible && this._alpha > 0;
    }
    function dovStack(a_list)
    {
-      var _loc8_ = this.dovScale();
+      // The compass's foot
       var _loc5_ = Number(_root.dovCompassFoot);
+      var _loc2_;
       if(isNaN(_loc5_) || _loc5_ <= 0 || _loc5_ > 360)
       {
-         var _loc9_ = Number(_root.dovLootScale);
-         if(isNaN(_loc9_) || _loc9_ < 0.2 || _loc9_ > 4)
+         _loc2_ = Number(_root.dovLootScale);
+         if(isNaN(_loc2_) || _loc2_ < 0.2 || _loc2_ > 4)
          {
-            _loc9_ = Widgets.TrueHUD_InfoBarBase.DOV_UNIT;
+            _loc2_ = Widgets.TrueHUD_InfoBarBase.DOV_UNIT;
          }
-         _loc5_ = Widgets.TrueHUD_BossBar.DOV_COMPASS_MID + Widgets.TrueHUD_BossBar.DOV_COMPASS_FOOT * _loc9_;
+         _loc5_ = Widgets.TrueHUD_BossBar.DOV_COMPASS_MID + Widgets.TrueHUD_BossBar.DOV_COMPASS_FOOT * _loc2_;
       }
-      var _loc6_ = undefined;
+      // In the DLL's order, from the top; how many show
+      var _loc6_ = [];
       var _loc7_ = 0;
-      var _loc2_;
-      var _loc3_;
-      _loc3_ = 0;
+      var _loc3_ = 0;
+      var _loc4_;
       while(_loc3_ < a_list.length)
       {
          _loc2_ = a_list[_loc3_];
          if(_loc2_._parent != undefined)
          {
-            if(_loc6_ == undefined || _loc2_._y < _loc6_)
+            _loc4_ = _loc6_.length;
+            while(_loc4_ > 0 && _loc6_[_loc4_ - 1]._y > _loc2_._y)
             {
-               _loc6_ = _loc2_._y;
+               _loc4_ = _loc4_ - 1;
             }
-            if(_loc2_.dovC.st > _loc7_)
+            _loc6_.splice(_loc4_,0,_loc2_);
+            if(_loc2_.dovShows())
             {
-               _loc7_ = _loc2_.dovC.st;
+               _loc7_ = _loc7_ + 1;
             }
          }
          _loc3_ = _loc3_ + 1;
       }
-      if(_loc6_ == undefined)
+      // How far what moves gets this frame: all the way when none of them was on screen a moment ago
+      var _loc8_ = getTimer();
+      var _loc9_ = _loc8_ - Widgets.TrueHUD_BossBar.dovWhen;
+      if(_loc7_ > 0)
       {
-         return undefined;
+         Widgets.TrueHUD_BossBar.dovWhen = _loc8_;
       }
-      var _loc10_ = Widgets.TrueHUD_BossBar.DOV_TOP + _loc7_ * Widgets.TrueHUD_BossBar.DOV_SPECIAL_LIFT;
-      var _loc11_ = Math.round((_loc5_ + (Widgets.TrueHUD_BossBar.DOV_COMPASS_GAP + _loc10_) * _loc8_ - _loc6_) * 100) / 100;
-      Widgets.TrueHUD_BossBar.dovShift = _loc11_;
-      var _loc4_ = -1;
+      _loc9_ = _loc9_ >= 0 && _loc9_ < 500 ? 1 - Math.exp((- _loc9_) / Widgets.TrueHUD_BossBar.DOV_EASE_MS) : 1;
+      // The size they share
+      var _loc10_ = this.dovScale();
+      var _loc11_ = Widgets.TrueHUD_BossBar.DOV_CROWD[Math.min(3,_loc7_)];
+      _loc11_ = Math.max(_loc11_,Math.min(1,Widgets.TrueHUD_BossBar.DOV_LEAST / _loc10_));
+      Widgets.TrueHUD_BossBar.dovCrowd = this.dovToward(Widgets.TrueHUD_BossBar.dovCrowd,_loc11_,_loc9_,0.004);
+      _loc10_ = _loc10_ * Widgets.TrueHUD_BossBar.dovCrowd;
+      // Who has a row of icons, and how tall one is
       var _loc12_ = _root.dovBossRows != undefined ? String(_root.dovBossRows) : "";
       var _loc13_ = _loc12_ != "" ? parseFloat(_loc12_) : 0;
       if(isNaN(_loc13_) || _loc13_ < 0 || _loc13_ > 100)
@@ -354,38 +386,42 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
          _loc13_ = 0;
       }
       _loc12_ += "|";
-      var _loc14_;
-      var _loc15_;
+      // One under the other. The foot told to the HUD Menu keeps the room of both lower lines, so the notes under it stand still as
+      // the lines come and go
+      var _loc14_ = _loc5_ + Widgets.TrueHUD_BossBar.DOV_COMPASS_GAP * _loc10_;
+      var _loc15_ = -1;
+      var _loc16_;
+      var _loc17_;
+      var _loc18_;
       _loc3_ = 0;
-      while(_loc3_ < a_list.length)
+      while(_loc3_ < _loc6_.length)
       {
-         _loc2_ = a_list[_loc3_];
-         _loc14_ = 0;
-         if(_loc13_ > 0)
+         _loc2_ = _loc6_[_loc3_];
+         _loc16_ = _loc2_.dovC.st > 0 ? _loc2_.dovC.st : 0;
+         _loc16_ = _loc14_ + (Widgets.TrueHUD_BossBar.DOV_TOP + _loc16_ * Widgets.TrueHUD_BossBar.DOV_SPECIAL_LIFT) * _loc10_;
+         _loc2_.dovAt = _loc2_.dovAt == undefined || !_loc2_.dovShows() ? _loc16_ : this.dovToward(_loc2_.dovAt,_loc16_,_loc9_,0.2);
+         _loc17_ = _loc2_.dovReveal(_loc2_.Bars.Resources._y);
+         _loc17_ = _loc17_ > 0.05 ? _loc17_ : 0;
+         _loc17_ = (Widgets.TrueHUD_BossBar.DOV_BARE + (Widgets.TrueHUD_BossBar.DOV_LINES - Widgets.TrueHUD_BossBar.DOV_BARE) * Math.min(1,_loc17_ / 6) + _loc17_) * _loc10_;
+         _loc2_.dovRowY = Math.round((_loc2_.dovAt + _loc17_) * 100) / 100;
+         if(_loc2_.dovShows())
          {
-            _loc15_ = 0;
-            while(_loc15_ < a_list.length)
-            {
-               if(a_list[_loc15_]._parent != undefined && a_list[_loc15_]._y < _loc2_._y && a_list[_loc15_].dovHasRow(_loc12_))
-               {
-                  _loc14_ += _loc13_;
-               }
-               _loc15_ = _loc15_ + 1;
-            }
-         }
-         _loc2_.dovPush = _loc14_;
-         _loc2_.dovRowY = Math.round((_loc2_._y + _loc11_ + _loc14_ + Widgets.TrueHUD_BossBar.DOV_FOOT * _loc8_) * 100) / 100;
-         if(_loc2_._parent != undefined && _loc2_._visible && _loc2_._alpha > 0)
-         {
-            _loc4_ = Math.max(_loc4_,_loc2_.dovRowY + (_loc13_ > 0 && _loc2_.dovHasRow(_loc12_) ? _loc13_ : 0));
+            _loc18_ = _loc13_ > 0 && _loc2_.dovHasRow(_loc12_) ? _loc13_ : 0;
+            _loc15_ = _loc16_ + Widgets.TrueHUD_BossBar.DOV_FOOT * _loc10_ + _loc18_;
+            _loc14_ = _loc16_ + _loc17_ + _loc18_ + Widgets.TrueHUD_BossBar.DOV_APART * _loc10_;
          }
          _loc3_ = _loc3_ + 1;
       }
-      _loc4_ = Math.round(_loc4_ * 100) / 100;
-      if(_root.dovBossFoot != _loc4_)
+      _loc15_ = Math.round(_loc15_ * 100) / 100;
+      if(_root.dovBossFoot != _loc15_)
       {
-         _root.dovBossFoot = _loc4_;
+         _root.dovBossFoot = _loc15_;
       }
+   }
+   function dovToward(a_now, a_to, a_share, a_near)
+   {
+      var _loc1_ = a_now + (a_to - a_now) * a_share;
+      return Math.abs(a_to - _loc1_) < a_near ? a_to : _loc1_;
    }
    function dovHasRow(a_rows)
    {

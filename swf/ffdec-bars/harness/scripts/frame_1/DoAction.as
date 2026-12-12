@@ -25,7 +25,8 @@
 //   "float|<name>|lines=..|lift=..|top=..|bottom=..|alpha=.."    a floating bar, in stage units from its anchor
 //   "boss|<i>|<name>|lines=..|special=..|k=..|top=..|bottom=..|name=..|size=..|halfOuter=..|shift=.."   a boss bar, top
 //                                                                  and bottom in stage units on the stage (every drawn
-//                                                                  part's box, with the view's shift under the compass)
+//                                                                  part's box, with the view's shift under the compass); k: the
+//                                                                  stage units a HUD unit takes, mid: the bar's middle
 //   "stack|foot=..|shift=.."                                       _root.dovBossFoot and the boss bars' shift
 //   "perf|..."                                                     ms of script per frame (perf scene)
 var file = _root.widgets != undefined ? String(_root.widgets) : "TrueHUD_Widgets.swf";
@@ -146,7 +147,7 @@ function r2(v) {
 // halo, end marks) and the foot of the lowest (lower lines with their halo, damage counter). Text boxes are the fields'
 // own, so the extent is a little more than the ink
 function bossExtent(b) {
-  var k = b.dovK;
+  var k = b.dovK * b.dovView._yscale / 100;
   var g = b.dovGeom();
   var top = -(g.h / 2 + g.halo);
   var bottom = g.h / 2 + g.halo;
@@ -182,7 +183,7 @@ function readBack() {
     var bb = bossClips[n];
     var e = bossExtent(bb);
     flash.external.ExternalInterface.call("dovTrace", "boss|" + n + "|" + bosses[n][0].substr(0, 12) + "|row=" + bb.dovRowY + "|lines=" + bb.uDisplayedResources + "|special=" + bb.bDisplayedSpecial +
-      "|k=" + r2(bb.dovK) + "|top=" + r2(e[0]) + "|bottom=" + r2(e[1]) + "|name=" + bb.dovName.text + "|size=" + bb.dovNameSize + "|halfOuter=" + r2(bb.dovHalfOuter) + "|shift=" + r2(bb.dovView._y));
+      "|k=" + Math.round(bb.dovK * bb.dovView._yscale * 100) / 10000 + "|mid=" + r2(bb._y + bb.dovView._y) + "|top=" + r2(e[0]) + "|bottom=" + r2(e[1]) + "|name=" + bb.dovName.text + "|size=" + bb.dovNameSize + "|halfOuter=" + r2(bb.dovHalfOuter) + "|shift=" + r2(bb.dovView._y));
   }
   if (bossClips.length > 0) {
     flash.external.ExternalInterface.call("dovTrace", "stack|foot=" + _root.dovBossFoot + "|shift=" + r2(bossClips[0].dovView._y));
@@ -269,7 +270,8 @@ listener.onLoadInit = function(t) {
     for (var j = 0; j < bossClips.length; j++) {
       feedBoss(bossClips[j], bosses[j], after);
       if (only >= 0 && j != only) {
-        bossClips[j]._visible = false;
+        // (its view alone: a bar TrueHUD hides gives its room to the others)
+        bossClips[j].dovView._visible = false;
       }
       if (!ground && bossClips[j].dovGround != undefined) {
         bossClips[j].dovGround._visible = false;

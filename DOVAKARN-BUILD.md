@@ -289,6 +289,10 @@ the bars below it must make room.
   the client. Empty or not there: every bar stands as before.
 
 `DovakarnBars.pex` is unchanged. An older widget has no `dovRowY`, so no bar is listed and the client keeps the icons overhead; an older
-DLL writes nothing, with the same result. Dovakarn's builds: served sha256 `5ac36c767fa17c684d8afff1d1e2123b0569d8d52d498de27217ba56c35d9d5f` (1,190,400 bytes), dev
+DLL writes nothing, with the same result.
+
+The widget also stacks the boss bars itself, tight to what each shows, and draws two or three of them smaller (BUILD.md step 8; Chris 13/12/2026:
+"look how much room it takes up"). The DLL is the same: its offset only orders them.
+ Dovakarn's builds: served sha256 `5ac36c767fa17c684d8afff1d1e2123b0569d8d52d498de27217ba56c35d9d5f` (1,190,400 bytes), dev
 `feaed05faa17a96e6a5b7c3086e9be71c19919897f79f9663daea85822e9b3c5` (1,204,224 bytes) (CommonLibSSE-NG `cab9f743f`, `-DTRUEHUD_DOVAKARN_DEFAULTS=ON`, MSVC 14.52).
 Not yet run in a game.

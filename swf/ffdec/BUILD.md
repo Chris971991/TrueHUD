@@ -242,14 +242,17 @@ need Adobe Animate to publish, so the shipped SWF is built from the released one
    (alone over flat grey) below the foot's row, and `_root.dovBossFoot` is the lowest bar's foot. Skyrim's HUD Menu, Dovakarn's
    HUD and these bars together: the workspace's `local-tools/dovui/hud/tools/boss-overlay.cjs --truehud <that folder>`. `--perf-only` times the `perf` scene alone, for any build with `dovTick` (an older one to compare against).
 8. **Room for a row of effect icons under a boss bar** (`dovakarn/1.1.9-boss-rows`, 13/12/2026; `DOVAKARN-BUILD.md`): only
-   `swf/ffdec-bars/scripts/__Packages/Widgets/TrueHUD_BossBar.as` changes. `dovStack` reads `_root.dovBossRows` (`<stage units>|<form id, hex>|...`) and
-   moves each boss bar down by one row for every bar above it that has one (`dovPush`), says where a bar's own row goes (`dovRowY`: the foot of
-   its lower lines) and counts a row under the last bar in `_root.dovBossFoot`. No rows: the same place to the hundredth as step 7.
+   `swf/ffdec-bars/scripts/__Packages/Widgets/TrueHUD_BossBar.as` changes. `dovStack` stacks the boss bars itself, in the DLL's order:
+   each takes the room of what it shows (its name, the bar, the lower lines that are out, its row of icons) and 5 HUD units to the next name, so
+   `fMultipleBossBarsOffset` only orders them. Two are drawn at 0.8 of one's size and three at 0.65 (`DOV_CROWD`), never under 0.45 TrueHUD units a HUD
+   unit, and they ease to a new place or size. It reads `_root.dovBossRows` (`<stage units>|<form id, hex>|...`: who has a row and how tall
+   one is), says where a bar's own row goes (`dovRowY`: the foot of what it shows) and counts a row under the last bar in `_root.dovBossFoot`
+   (which keeps the room of both lower lines, shown or not). One bar with no row stands to the hundredth as in step 7.
    The icons are drawn by Dovakarn's client, not by this movie. Compile that one script into step 7's file:
 
    ```
    java -jar ffdec-cli.jar -importScript TrueHUD_Widgets.bars.swf TrueHUD_Widgets.rows.swf <a folder with scripts/__Packages/Widgets/TrueHUD_BossBar.as alone>
    ```
 
-   The result used by Dovakarn has sha256 `95a823809fc473fb6ea87613574ef3bf20bea0dedc2d9abe2619eeff8d0b4090` (145,458 bytes). `check.cjs` part 2c (FlashVar `rows`,
+   The result used by Dovakarn has sha256 `eadcf29252c5b766bbfa19888f7d5b849063b229001d39509ad9acbe9af3a075` (145,916 bytes). `check.cjs` part 2c (FlashVar `rows`,
    `<height>|<boss index>|...`) checks three stacked bars with rows under none, one, two and all of them on five screens at UI Scale 100% and 140%.
