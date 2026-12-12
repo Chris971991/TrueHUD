@@ -15,7 +15,7 @@
 //   anchor = fBossBarAnchorY (0.08 by default, TrueHUD's and the fork's own)
 //   compass = _root.dovCompassFoot: where the HUD Menu's compass ends (stage units), as Dovakarn's client hands it over;
 //            left out, the widget takes the HUD Menu's place on a 16:9 screen (TrueHUD_BossBar.dovStack)
-//   count  = stack: how many boss bars (1 to 3, default 3)
+//   count  = stack: how many boss bars (1 to 4, default 3)
 //   full   = "1": stack: every boss's magicka and stamina full, so no lower lines show
 //   shout  = "0": no standalone shout indicator (Dovakarn serves uBossBarModifyHUD 0: the DLL never adds it)
 //   bars   = perf: how many floating bars (default 40)
@@ -72,9 +72,10 @@ if (scene == "scene") {
   bosses = [
     ["Mirmulnir", ANCHOR_X, ANCHOR_Y, 1, 0.5, 0.4, 0.7, 3, sp],
     ["Konahrik, the Dragon Priest of the Forgotten Vale under Bleak Falls", ANCHOR_X, ANCHOR_Y + offset, 0.8, 0.3, 0.6, 0.5, 3, sp],
-    ["Frost Troll", ANCHOR_X, ANCHOR_Y + 2 * offset, 1, 0.75, 0.5, 0.3, 3, sp]
+    ["Frost Troll", ANCHOR_X, ANCHOR_Y + 2 * offset, 1, 0.75, 0.5, 0.3, 3, sp],
+    ["Alduin", ANCHOR_X, ANCHOR_Y + 3 * offset, 0.9, 0.6, 0.8, 0.2, 3, sp]
   ];
-  bosses = bosses.slice(0, Math.max(1, Math.min(3, count)));
+  bosses = bosses.slice(0, Math.max(1, Math.min(4, count)));
   if (full) {
     for (var fb = 0; fb < bosses.length; fb++) {
       bosses[fb][5] = 1;
@@ -183,7 +184,7 @@ function readBack() {
     var bb = bossClips[n];
     var e = bossExtent(bb);
     flash.external.ExternalInterface.call("dovTrace", "boss|" + n + "|" + bosses[n][0].substr(0, 12) + "|row=" + bb.dovRowY + "|lines=" + bb.uDisplayedResources + "|special=" + bb.bDisplayedSpecial +
-      "|k=" + Math.round(bb.dovK * bb.dovView._yscale * 100) / 10000 + "|mid=" + r2(bb._y + bb.dovView._y) + "|top=" + r2(e[0]) + "|bottom=" + r2(e[1]) + "|name=" + bb.dovName.text + "|size=" + bb.dovNameSize + "|halfOuter=" + r2(bb.dovHalfOuter) + "|shift=" + r2(bb.dovView._y));
+      "|k=" + Math.round(bb.dovK * bb.dovView._yscale * 100) / 10000 + "|mid=" + r2(bb._y + bb.dovView._y) + "|x=" + r2(bb._x + bb.dovView._x) + "|top=" + r2(e[0]) + "|bottom=" + r2(e[1]) + "|name=" + bb.dovName.text + "|size=" + bb.dovNameSize + "|halfOuter=" + r2(bb.dovHalfOuter) + "|shift=" + r2(bb.dovView._y));
   }
   if (bossClips.length > 0) {
     flash.external.ExternalInterface.call("dovTrace", "stack|foot=" + _root.dovBossFoot + "|shift=" + r2(bossClips[0].dovView._y));

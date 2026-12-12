@@ -217,7 +217,7 @@ need Adobe Animate to publish, so the shipped SWF is built from the released one
      one bar and refuses one shout;
    - `scene`: one fight as in the game;
    - `stack`: three boss bars at the game's offset, each with both lower lines and its damage counter (`special=1` adds a
-     special bar; `only=<i>` draws one alone and `ground=0` drops its soft night, for a pixel read-back; `count=1..3` how many,
+     special bar; `only=<i>` draws one alone and `ground=0` drops its soft night, for a pixel read-back; `count=1..4` how many,
      `full=1` every pool full so no lower lines show); it also reports `stack|foot=..|shift=..` (`_root.dovBossFoot`);
    - `perf`: 40 floating bars (one in four hidden as TrueHUD hides them) and 3 boss bars, reporting the script time of a
      frame.
@@ -238,14 +238,17 @@ need Adobe Animate to publish, so the shipped SWF is built from the released one
    without a special bar. Their traced boxes must be apart, and so must the rows each bar inks when rendered alone over
    flat grey. At 74 the narrowest gap is 5 px (960x540 and 1280x720 with a special bar). At 50 it fails 35 times, by up
    to 32 px. Then under the compass: handed the HUD Menu's compass foot, one, two and three bars with and without their lower
-   lines at UI Scale 100%, 125% and 140% on each screen: the first bar's name box starts 4 HUD units under the foot, its ink
+   lines (four bars since step 8, with each bar's column and row) at UI Scale 100%, 125% and 140% on each screen: the first bar's name box starts 4 HUD units under the foot, its ink
    (alone over flat grey) below the foot's row, and `_root.dovBossFoot` is the lowest bar's foot. Skyrim's HUD Menu, Dovakarn's
    HUD and these bars together: the workspace's `local-tools/dovui/hud/tools/boss-overlay.cjs --truehud <that folder>`. `--perf-only` times the `perf` scene alone, for any build with `dovTick` (an older one to compare against).
 8. **Room for a row of effect icons under a boss bar** (`dovakarn/1.1.9-boss-rows`, 13/12/2026; `DOVAKARN-BUILD.md`): only
-   `swf/ffdec-bars/scripts/__Packages/Widgets/TrueHUD_BossBar.as` changes. `dovStack` stacks the boss bars itself, in the DLL's order:
-   each takes the room of what it shows (its name, the bar, the lower lines that are out, its row of icons) and 5 HUD units to the next name, so
-   `fMultipleBossBarsOffset` only orders them. Two are drawn at 0.8 of one's size and three at 0.65 (`DOV_CROWD`), never under 0.45 TrueHUD units a HUD
-   unit, and they ease to a new place or size. It reads `_root.dovBossRows` (`<stage units>|<form id, hex>|...`: who has a row and how tall
+   `swf/ffdec-bars/scripts/__Packages/Widgets/TrueHUD_BossBar.as` changes. `dovStack` lays the boss bars out itself, in the DLL's order.
+   One stands alone in the middle at its full width. Two or more stand in two columns, 0.6 of that width (`DOV_SLIM`) and 0.8 of its size
+   (`DOV_PAIR`), an odd last one in the middle under them (Chris 13/12/2026; up to four, Dovakarn serves `[BossBars] uBossBarMaxCount = 4`).
+   The width goes onto TrueHUD's own hidden health bar, which the view is drawn from; the column is the clip's `_x`, which the DLL sends out
+   in `_root.dovBossBars`. Each row takes the room of what it shows (its name, the bar, the lower lines that are out, its row of icons) and 5 HUD units to the next name, so
+   `fMultipleBossBarsOffset` only orders them. They are never drawn under 0.45 TrueHUD units a HUD
+   unit, and ease to a new place or size. It reads `_root.dovBossRows` (`<stage units>|<form id, hex>|...`: who has a row and how tall
    one is), says where a bar's own row goes (`dovRowY`: the foot of what it shows) and counts a row under the last bar in `_root.dovBossFoot`
    (which keeps the room of both lower lines, shown or not). One bar with no row stands to the hundredth as in step 7.
    The icons are drawn by Dovakarn's client, not by this movie. Compile that one script into step 7's file:
@@ -254,5 +257,5 @@ need Adobe Animate to publish, so the shipped SWF is built from the released one
    java -jar ffdec-cli.jar -importScript TrueHUD_Widgets.bars.swf TrueHUD_Widgets.rows.swf <a folder with scripts/__Packages/Widgets/TrueHUD_BossBar.as alone>
    ```
 
-   The result used by Dovakarn has sha256 `eadcf29252c5b766bbfa19888f7d5b849063b229001d39509ad9acbe9af3a075` (145,916 bytes). `check.cjs` part 2c (FlashVar `rows`,
-   `<height>|<boss index>|...`) checks three stacked bars with rows under none, one, two and all of them on five screens at UI Scale 100% and 140%.
+   The result used by Dovakarn has sha256 `0f858745e99d24a59b7619aaf55eaad9b5f734b78b819980ea178e50c56c8fc6` (146,257 bytes). `check.cjs` part 2c (FlashVar `rows`,
+   `<height>|<boss index>|...`) checks two, three and four bars with rows under none, one and all of them on five screens at UI Scale 100% and 140%.
