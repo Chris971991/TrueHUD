@@ -274,3 +274,21 @@ whole fight, never its boss bar. Dovakarn holds such a copy at Aggression 0 (so 
 `5e873ba1a9e9cadd7d1e018937974a9d6e0099225111af0358b5428fab6e18fb` (1,186,816 bytes), dev
 `616414b2c800d6b82725368757da713a79c40497ae8bed4b0a46acd68ad68ee3` (1,201,152 bytes) (CommonLibSSE-NG `cab9f743f`,
 `-DTRUEHUD_DOVAKARN_DEFAULTS=ON`). The served one holds `_root.dovLines` and none of the dev strings. Not yet run in a game.
+
+## A row of effect icons under a boss bar (branch `dovakarn/1.1.9-boss-rows`, 13/12/2026)
+
+Dovakarn's client draws small icons of what is on a character over its head. For a boss they belong with its bar (Chris 12/12/2026: "for
+bosses, do you think their debuffs should stay with (under) their health bar?"), so the client needs to know where that bar is, and
+the bars below it must make room.
+
+- **`_root.dovBossBars`** (`TrueHUDMenu::UpdateDrawnBosses`, beside `UpdateDrawnLines`): `v1`, then `|<form id, hex>:<x>:<y>` for each
+  boss bar on screen, in stage units: the bar's middle and the foot of its lower lines (the widget's `dovRowY`). Written only
+  when it changes; a hidden, removed or faded-out bar is not listed.
+- **`dovId`** on each boss bar's clip (`AddBossInfoBarWidget`): the actor's form id in hex, so the widget knows whose bar it is.
+- **`_root.dovBossRows`**, read by the widget (`TrueHUD_BossBar.as`, `swf/ffdec/BUILD.md` step 8): `<row height>|<form id, hex>|...`, written by
+  the client. Empty or not there: every bar stands as before.
+
+`DovakarnBars.pex` is unchanged. An older widget has no `dovRowY`, so no bar is listed and the client keeps the icons overhead; an older
+DLL writes nothing, with the same result. Dovakarn's builds: served sha256 `5ac36c767fa17c684d8afff1d1e2123b0569d8d52d498de27217ba56c35d9d5f` (1,190,400 bytes), dev
+`feaed05faa17a96e6a5b7c3086e9be71c19919897f79f9663daea85822e9b3c5` (1,204,224 bytes) (CommonLibSSE-NG `cab9f743f`, `-DTRUEHUD_DOVAKARN_DEFAULTS=ON`, MSVC 14.52).
+Not yet run in a game.

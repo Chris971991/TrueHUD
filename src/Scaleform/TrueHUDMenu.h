@@ -332,7 +332,10 @@ namespace Scaleform
 		// Dovakarn (served build too): the floating bars on screen right now and how many lower lines each shows, as one line
 		// a multiplayer client reads (_root.dovLines), so its name plate lifts only over a bar that is really there
 		void UpdateDrawnLines();
+		// Dovakarn: the boss bars on screen and where a row of effect icons goes under each (_root.dovBossBars)
+		void UpdateDrawnBosses();
 		std::string _lastDrawnLines;
+		std::string _lastDrawnBosses;
 
 		bool AddBossInfoBarWidget(RE::ObjectRefHandle a_actorHandle);
 		int32_t GetNextBossBarIndex() const;

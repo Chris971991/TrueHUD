@@ -1656,6 +1656,45 @@ namespace Scaleform
 			_view->SetVariable("_root.dovLines", value);
 			_lastDrawnLines = line;
 		}
+
+		UpdateDrawnBosses();
+	}
+
+	// Dovakarn (served build too): the boss bars on screen and where a row of effect icons goes under each, for the client, which
+	// draws a boss's icons there and not over its body (_root.dovBossBars), written only when it changes:
+	//   v1 then, for each boss bar on screen, |<actor's form id, hex>:<x>:<y>, in stage units: the bar's middle and the foot of its
+	// lower lines, which the widget works out with the stack's place (TrueHUD_BossBar.as dovRowY)
+	void TrueHUDMenu::UpdateDrawnBosses()
+	{
+		using WidgetState = WidgetBase::WidgetState;
+
+		std::string line = "v1";
+		if (_menuVisibilityMode == MenuVisibilityMode::kVisible && !_bCartMode) {
+			Locker locker(_lock);
+			for (auto& entry : _bossInfoBarMap) {
+				auto& bar = *entry.second;
+				if (bar._widgetState == WidgetState::kHidden || bar._widgetState == WidgetState::kRemoved || !bar._object.IsDisplayObject()) {
+					continue;
+				}
+				RE::GFxValue::DisplayInfo displayInfo;
+				if (!bar._object.GetDisplayInfo(&displayInfo) || !displayInfo.GetVisible() || displayInfo.GetAlpha() < 1.0) {
+					continue;
+				}
+				auto ref = bar._refHandle.get();
+				RE::GFxValue row;
+				if (!ref || !bar._object.GetMember("dovRowY", &row) || !row.IsNumber()) {
+					continue;
+				}
+				line += fmt::format("|{:x}:{:.2f}:{:.2f}", ref->GetFormID(), displayInfo.GetX(), row.GetNumber());
+			}
+		}
+
+		if (line != _lastDrawnBosses) {
+			RE::GFxValue value;
+			value.SetString(line.c_str());
+			_view->SetVariable("_root.dovBossBars", value);
+			_lastDrawnBosses = line;
+		}
 	}
 
 #ifdef DOVAKARN_DEV
@@ -1842,6 +1881,14 @@ namespace Scaleform
 			if (!widget->_object.IsDisplayObject()) {
 				_bossInfoBarMap.erase(iter.first);
 				return false;
+			}
+
+			// Dovakarn: whose bar it is, as the client names them (_root.dovBossRows, TrueHUD_BossBar.as dovHasRow)
+			if (auto ref = a_actorHandle.get()) {
+				const std::string id = fmt::format("{:x}", ref->GetFormID());
+				RE::GFxValue value;
+				value.SetString(id.c_str());
+				widget->_object.SetMember("dovId", value);
 			}
 
 			widget->SetIndex(GetNextBossBarIndex());

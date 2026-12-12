@@ -249,6 +249,36 @@ const SCREENS = [[960, 540], [1280, 720], [1366, 768], [1920, 1080], [3440, 1440
         }
       }
     }
+    // 2c. A row of effect icons under a boss bar (Chris 12/12/2026): the client says who has one and how tall it is (_root.dovBossRows);
+    // only the bars below such a bar move, by exactly a row each; the row's place (dovRowY) is the bar's foot, the next bar starts
+    // under the row, and the stack's foot counts a row under the last bar
+    if (opt["perf-only"] === undefined) {
+      const ROW = 22.5;
+      for (const [W, H] of SCREENS) for (const ui of [1, 1.4]) {
+        const scale = lootScale(W, H, ui), compass = Math.round((36 + 21 * scale) * 100) / 100;
+        const vars = { scene: "stack", scale: String(scale), offset: String(OFFSET), anchor: ANCHOR, compass: String(compass), shout: "0", special: "0" };
+        const read = async (rows, shot) => {
+          const r = await run(browser, W, H, rows === null ? vars : Object.assign({ rows }, vars), shot);
+          return { boss: r.lines.filter((l) => l.startsWith("boss|")).map((l) => ({ top: Number(field(l, "top")), bottom: Number(field(l, "bottom")), row: Number(field(l, "row")) })), foot: Number(field(r.lines.find((l) => l.startsWith("stack|")), "foot")) };
+        };
+        const none = await read(null);
+        for (const have of [[], [0], [1], [2], [0, 2], [0, 1, 2]]) {
+          const shot = OUT && have.length === 3 ? { bg: opt.bg, shot: path.join(OUT, `rows-${W}x${H}-ui${Math.round(ui * 100)}.png`) } : null;
+          const now = await read(have.length ? [ROW, ...have].join("|") : "", shot);
+          check(() => {
+            for (let i = 0; i < 3; i++) {
+              const push = have.filter((h) => h < i).length * ROW;
+              assert.ok(Math.abs(now.boss[i].top - none.boss[i].top - push) < 0.05, `bar ${i} moved ${now.boss[i].top - none.boss[i].top}, not ${push}`);
+              assert.ok(Math.abs(now.boss[i].row - none.boss[i].row - push) < 0.05, `bar ${i}'s row moved ${now.boss[i].row - none.boss[i].row}, not ${push}`);
+              assert.ok(now.boss[i].row >= now.boss[i].bottom - 0.05, `bar ${i}'s row at ${now.boss[i].row}, the bar ends at ${now.boss[i].bottom}`);
+              if (i < 2) assert.ok(now.boss[i].row + (have.includes(i) ? ROW : 0) < now.boss[i + 1].top, `bar ${i}'s row ends at ${now.boss[i].row + ROW}, bar ${i + 1} starts at ${now.boss[i + 1].top}`);
+            }
+            const foot = now.boss[2].row + (have.includes(2) ? ROW : 0);
+            assert.ok(Math.abs(now.foot - foot) < 0.05, `the stack's foot ${now.foot}, not ${foot}`);
+          }, `icon rows under ${have.length ? have.join(", ") : "none"}: ${W}x${H} UI ${Math.round(ui * 100)}%`);
+        }
+      }
+    }
     // 3. Frame cost
     if (opt.perf) {
       console.log("frame cost (scene=perf, 1920x1080)");

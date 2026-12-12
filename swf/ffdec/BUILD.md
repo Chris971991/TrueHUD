@@ -241,3 +241,15 @@ need Adobe Animate to publish, so the shipped SWF is built from the released one
    lines at UI Scale 100%, 125% and 140% on each screen: the first bar's name box starts 4 HUD units under the foot, its ink
    (alone over flat grey) below the foot's row, and `_root.dovBossFoot` is the lowest bar's foot. Skyrim's HUD Menu, Dovakarn's
    HUD and these bars together: the workspace's `local-tools/dovui/hud/tools/boss-overlay.cjs --truehud <that folder>`. `--perf-only` times the `perf` scene alone, for any build with `dovTick` (an older one to compare against).
+8. **Room for a row of effect icons under a boss bar** (`dovakarn/1.1.9-boss-rows`, 13/12/2026; `DOVAKARN-BUILD.md`): only
+   `swf/ffdec-bars/scripts/__Packages/Widgets/TrueHUD_BossBar.as` changes. `dovStack` reads `_root.dovBossRows` (`<stage units>|<form id, hex>|...`) and
+   moves each boss bar down by one row for every bar above it that has one (`dovPush`), says where a bar's own row goes (`dovRowY`: the foot of
+   its lower lines) and counts a row under the last bar in `_root.dovBossFoot`. No rows: the same place to the hundredth as step 7.
+   The icons are drawn by Dovakarn's client, not by this movie. Compile that one script into step 7's file:
+
+   ```
+   java -jar ffdec-cli.jar -importScript TrueHUD_Widgets.bars.swf TrueHUD_Widgets.rows.swf <a folder with scripts/__Packages/Widgets/TrueHUD_BossBar.as alone>
+   ```
+
+   The result used by Dovakarn has sha256 `95a823809fc473fb6ea87613574ef3bf20bea0dedc2d9abe2619eeff8d0b4090` (145,458 bytes). `check.cjs` part 2c (FlashVar `rows`,
+   `<height>|<boss index>|...`) checks three stacked bars with rows under none, one, two and all of them on five screens at UI Scale 100% and 140%.

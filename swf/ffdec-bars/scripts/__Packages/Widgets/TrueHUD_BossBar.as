@@ -85,6 +85,13 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
    static var DOV_COMPASS_MID = 36;
    static var DOV_COMPASS_FOOT = 21;
    static var dovShift = 0;
+   // Dovakarn: a boss's effect icons stand in a row under its lower lines (Chris 12/12/2026), drawn by Dovakarn's client, not here.
+   // The client says who has one and how tall it is (_root.dovBossRows: "<stage units>|<form id, hex>|..."); every bar below such a bar
+   // moves down by it (dovPush). Where a bar's row goes is its dovRowY, which the DLL sends out with the actor it put in dovId
+   // (TrueHUDMenu::UpdateDrawnLines, _root.dovBossBars)
+   var dovId;
+   var dovPush;
+   var dovRowY;
    function TrueHUD_BossBar()
    {
       super();
@@ -289,6 +296,10 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
          this.dovStack(_loc2_);
       }
       var _loc3_ = Widgets.TrueHUD_BossBar.dovShift;
+      if(this.dovPush > 0)
+      {
+         _loc3_ += this.dovPush;
+      }
       if(this.dovView != undefined && this.dovView._y != _loc3_)
       {
          this.dovView._y = _loc3_;
@@ -336,13 +347,37 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
       var _loc11_ = Math.round((_loc5_ + (Widgets.TrueHUD_BossBar.DOV_COMPASS_GAP + _loc10_) * _loc8_ - _loc6_) * 100) / 100;
       Widgets.TrueHUD_BossBar.dovShift = _loc11_;
       var _loc4_ = -1;
+      var _loc12_ = _root.dovBossRows != undefined ? String(_root.dovBossRows) : "";
+      var _loc13_ = _loc12_ != "" ? parseFloat(_loc12_) : 0;
+      if(isNaN(_loc13_) || _loc13_ < 0 || _loc13_ > 100)
+      {
+         _loc13_ = 0;
+      }
+      _loc12_ += "|";
+      var _loc14_;
+      var _loc15_;
       _loc3_ = 0;
       while(_loc3_ < a_list.length)
       {
          _loc2_ = a_list[_loc3_];
+         _loc14_ = 0;
+         if(_loc13_ > 0)
+         {
+            _loc15_ = 0;
+            while(_loc15_ < a_list.length)
+            {
+               if(a_list[_loc15_]._parent != undefined && a_list[_loc15_]._y < _loc2_._y && a_list[_loc15_].dovHasRow(_loc12_))
+               {
+                  _loc14_ += _loc13_;
+               }
+               _loc15_ = _loc15_ + 1;
+            }
+         }
+         _loc2_.dovPush = _loc14_;
+         _loc2_.dovRowY = Math.round((_loc2_._y + _loc11_ + _loc14_ + Widgets.TrueHUD_BossBar.DOV_FOOT * _loc8_) * 100) / 100;
          if(_loc2_._parent != undefined && _loc2_._visible && _loc2_._alpha > 0)
          {
-            _loc4_ = Math.max(_loc4_,_loc2_._y + _loc11_ + Widgets.TrueHUD_BossBar.DOV_FOOT * _loc8_);
+            _loc4_ = Math.max(_loc4_,_loc2_.dovRowY + (_loc13_ > 0 && _loc2_.dovHasRow(_loc12_) ? _loc13_ : 0));
          }
          _loc3_ = _loc3_ + 1;
       }
@@ -351,6 +386,10 @@ class Widgets.TrueHUD_BossBar extends Widgets.TrueHUD_InfoBarBase
       {
          _root.dovBossFoot = _loc4_;
       }
+   }
+   function dovHasRow(a_rows)
+   {
+      return this.dovId != undefined && a_rows.indexOf("|" + this.dovId + "|") >= 0;
    }
    // The last boss bar gone: no foot (while others stay, the first of them says theirs next frame)
    function dovDispose()

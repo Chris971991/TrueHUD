@@ -40,6 +40,11 @@ var perfBars = _root.bars != undefined ? Number(_root.bars) : 40;
 var count = _root.count != undefined ? Number(_root.count) : 3;
 var full = _root.full == "1";
 var withShout = _root.shout != "0";
+// rows = "<stage units>|<boss index>|...": the bosses with a row of effect icons, as the client writes it (_root.dovBossRows; a
+//        boss's dovId here is its index)
+if (_root.rows != undefined) {
+  _root.dovBossRows = String(_root.rows);
+}
 if (_root.compass != undefined) {
   _root.dovCompassFoot = Number(_root.compass);
 }
@@ -176,7 +181,7 @@ function readBack() {
   for (var n = 0; n < bossClips.length; n++) {
     var bb = bossClips[n];
     var e = bossExtent(bb);
-    flash.external.ExternalInterface.call("dovTrace", "boss|" + n + "|" + bosses[n][0].substr(0, 12) + "|lines=" + bb.uDisplayedResources + "|special=" + bb.bDisplayedSpecial +
+    flash.external.ExternalInterface.call("dovTrace", "boss|" + n + "|" + bosses[n][0].substr(0, 12) + "|row=" + bb.dovRowY + "|lines=" + bb.uDisplayedResources + "|special=" + bb.bDisplayedSpecial +
       "|k=" + r2(bb.dovK) + "|top=" + r2(e[0]) + "|bottom=" + r2(e[1]) + "|name=" + bb.dovName.text + "|size=" + bb.dovNameSize + "|halfOuter=" + r2(bb.dovHalfOuter) + "|shift=" + r2(bb.dovView._y));
   }
   if (bossClips.length > 0) {
@@ -235,6 +240,7 @@ listener.onLoadInit = function(t) {
     b._x = bosses[i][1];
     b._y = bosses[i][2];
     bossConfig(b);
+    b.dovId = String(i);
     bossClips.push(b);
   }
   for (i = 0; i < infos.length; i++) {
