@@ -296,3 +296,14 @@ step 8; Chris 13/12/2026: "look how much room it takes up", "stack them into 2 c
  Dovakarn's builds: served sha256 `5ac36c767fa17c684d8afff1d1e2123b0569d8d52d498de27217ba56c35d9d5f` (1,190,400 bytes), dev
 `feaed05faa17a96e6a5b7c3086e9be71c19919897f79f9663daea85822e9b3c5` (1,204,224 bytes) (CommonLibSSE-NG `cab9f743f`, `-DTRUEHUD_DOVAKARN_DEFAULTS=ON`, MSVC 14.52).
 In game 13/12/2026: one to four dragons fighting, effect icons under each, two players: no fault seen.
+
+## No magicka bar for a creature that only spits (branch `dovakarn/1.1.9-spit-bars`, 14/12/2026)
+
+Frostbite spiders and chaurus have 4 magicka, dwarven spiders 5, and a spit that costs 3: they passed `CanSpendMagicka`, so a magicka bar
+showed under them, emptied at a spit and was full again at once. `Utils::GetResourcePools` now gives a creature (no playable race, no
+person's face) its magicka only from a maximum of 10 up (`kCreatureCasterMagicka`); the ones checked that cast (atronachs, wisps, spriggans,
+ice wraiths) have 50 and more. People are as before. Widget and Papyrus unchanged.
+
+Dovakarn's builds: served sha256 `1778f457db82e6b49e6a9a5c04ad9153702c7c2b428b010720fb48c1e513036f` (1,189,888 bytes), dev
+`1173350c24b4c9047eaba2104d6e3da0ca12950e92fc7ed5655bb8779e47c588` (1,204,224 bytes) (CommonLibSSE-NG `cab9f743f`,
+`-DTRUEHUD_DOVAKARN_DEFAULTS=ON`).

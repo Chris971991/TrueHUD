@@ -114,6 +114,17 @@ namespace
 		}
 		return false;
 	}
+
+	// A creature's maximum magicka below this only pays for its own spit (frostbite spiders and chaurus 4, dwarven spiders 5: one
+	// spit empties the bar and it fills again at once). The ones that cast have 50 and more
+	constexpr float kCreatureCasterMagicka = 10.f;
+
+	// A person (a playable race, or one with a person's face), not a creature
+	bool IsPerson(RE::Actor* a_actor)
+	{
+		auto race = a_actor->GetRace();
+		return a_actor->IsPlayerRef() || (race && race->data.flags.any(RE::RACE_DATA::Flag::kPlayable, RE::RACE_DATA::Flag::kFaceGenHead));
+	}
 }
 
 bool Utils::CanSpendMagicka(RE::Actor* a_actor)
@@ -121,13 +132,10 @@ bool Utils::CanSpendMagicka(RE::Actor* a_actor)
 	if (!a_actor) {
 		return false;
 	}
-	if (a_actor->IsPlayerRef()) {
+	if (IsPerson(a_actor)) {
 		return true;
 	}
 	auto race = a_actor->GetRace();
-	if (race && race->data.flags.any(RE::RACE_DATA::Flag::kPlayable, RE::RACE_DATA::Flag::kFaceGenHead)) {
-		return true;
-	}
 	if (race && ListSpendsMagicka(race->actorEffects, a_actor)) {
 		return true;
 	}
@@ -164,7 +172,7 @@ std::uint32_t Utils::GetResourcePools(RE::Actor* a_actor)
 	if (maxStamina > 0.f) {
 		pools |= kPoolStamina;
 	}
-	if (maxMagicka > 0.f && CanSpendMagicka(a_actor)) {
+	if (maxMagicka > 0.f && (maxMagicka >= kCreatureCasterMagicka || IsPerson(a_actor)) && CanSpendMagicka(a_actor)) {
 		pools |= kPoolMagicka;
 	}
 	return pools;
