@@ -125,6 +125,12 @@ namespace
 		auto race = a_actor->GetRace();
 		return a_actor->IsPlayerRef() || (race && race->data.flags.any(RE::RACE_DATA::Flag::kPlayable, RE::RACE_DATA::Flag::kFaceGenHead));
 	}
+
+	float MaxMagicka(RE::Actor* a_actor)
+	{
+		return a_actor->AsActorValueOwner()->GetPermanentActorValue(RE::ActorValue::kMagicka) +
+		       a_actor->GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kTemporary, RE::ActorValue::kMagicka);
+	}
 }
 
 bool Utils::CanSpendMagicka(RE::Actor* a_actor)
@@ -134,6 +140,9 @@ bool Utils::CanSpendMagicka(RE::Actor* a_actor)
 	}
 	if (IsPerson(a_actor)) {
 		return true;
+	}
+	if (MaxMagicka(a_actor) < kCreatureCasterMagicka) {
+		return false;
 	}
 	auto race = a_actor->GetRace();
 	if (race && ListSpendsMagicka(race->actorEffects, a_actor)) {
@@ -164,15 +173,14 @@ std::uint32_t Utils::GetResourcePools(RE::Actor* a_actor)
 		return kPoolsAll;
 	}
 	auto actorValueOwner = a_actor->AsActorValueOwner();
-	float maxMagicka = actorValueOwner->GetPermanentActorValue(RE::ActorValue::kMagicka) +
-	                   a_actor->GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kTemporary, RE::ActorValue::kMagicka);
+	float maxMagicka = MaxMagicka(a_actor);
 	float maxStamina = actorValueOwner->GetPermanentActorValue(RE::ActorValue::kStamina) +
 	                   a_actor->GetActorValueModifier(RE::ACTOR_VALUE_MODIFIER::kTemporary, RE::ActorValue::kStamina);
 	std::uint32_t pools = 0;
 	if (maxStamina > 0.f) {
 		pools |= kPoolStamina;
 	}
-	if (maxMagicka > 0.f && (maxMagicka >= kCreatureCasterMagicka || IsPerson(a_actor)) && CanSpendMagicka(a_actor)) {
+	if (maxMagicka > 0.f && CanSpendMagicka(a_actor)) {
 		pools |= kPoolMagicka;
 	}
 	return pools;

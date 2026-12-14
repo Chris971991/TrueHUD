@@ -300,10 +300,13 @@ In game 13/12/2026: one to four dragons fighting, effect icons under each, two p
 ## No magicka bar for a creature that only spits (branch `dovakarn/1.1.9-spit-bars`, 14/12/2026)
 
 Frostbite spiders and chaurus have 4 magicka, dwarven spiders 5, and a spit that costs 3: they passed `CanSpendMagicka`, so a magicka bar
-showed under them, emptied at a spit and was full again at once. `Utils::GetResourcePools` now gives a creature (no playable race, no
+showed under them, emptied at a spit and was full again at once. `Utils::CanSpendMagicka` now gives a creature (no playable race, no
 person's face) its magicka only from a maximum of 10 up (`kCreatureCasterMagicka`); the ones checked that cast (atronachs, wisps, spriggans,
 ice wraiths) have 50 and more. People are as before. Widget and Papyrus unchanged.
 
-Dovakarn's builds: served sha256 `1778f457db82e6b49e6a9a5c04ad9153702c7c2b428b010720fb48c1e513036f` (1,189,888 bytes), dev
-`1173350c24b4c9047eaba2104d6e3da0ca12950e92fc7ed5655bb8779e47c588` (1,204,224 bytes) (CommonLibSSE-NG `cab9f743f`,
+Dovakarn's builds: served sha256 `2ec947ec3d5037f9e84eae9bfe3eb780670102157df6902ac4e7f1dbb09d1d12` (1,189,888 bytes), dev
+`da209b5bd2a276987cbc88e500a3e0b9f3874b29339583a7552997c5d9a6a65c` (1,204,224 bytes) (CommonLibSSE-NG `cab9f743f`,
 `-DTRUEHUD_DOVAKARN_DEFAULTS=ON`).
+
+The first build of this branch (`d747056`, 1778f457...) had the limit in `GetResourcePools` alone: the name plate knew, the drawn bar
+(`InfoBarBase.cpp`, which asks `CanSpendMagicka` itself) still showed magicka. Seen in game 14/12/2026 on a frostbite spider.

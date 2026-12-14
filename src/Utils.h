@@ -32,7 +32,8 @@ namespace Utils
 		kPoolsAll = kPoolMagicka | kPoolStamina
 	};
 	std::uint32_t GetResourcePools(RE::Actor* a_actor);
-	// The magicka half of GetResourcePools without the maximum: a person, or an actor that knows a spell costing magicka
+	// The magicka half of GetResourcePools, and the one the drawn bar asks (InfoBarBase.cpp): a person, or a creature with a
+	// caster's maximum that knows a spell costing magicka
 	bool CanSpendMagicka(RE::Actor* a_actor);
 
 #ifdef DOVAKARN_DEV
